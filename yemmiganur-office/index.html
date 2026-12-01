@@ -153,6 +153,9 @@ details.det { margin-top: 6px; } details.det > summary { cursor: pointer; color:
 .chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .chip { border: 1px solid var(--line); background: var(--panel); border-radius: 999px; padding: 6px 14px; cursor: pointer; font: inherit; }
 .chip.on { background: var(--accent); color: #fff; border-color: var(--accent); } .chip.c-bad b { color: var(--bad); } .chip.c-ok b { color: var(--ok); } .chip.on b { color: #fff; }
 tr.golink { cursor: pointer; } tr.golink:hover td { background: var(--info-soft, #eef4ff); }
+.fbar { display: flex; height: 30px; border-radius: 8px; overflow: hidden; margin: 6px 0 10px; } .fbar div { color: #fff; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; cursor: pointer; min-width: 3px; }
+.fbox { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; } @media (max-width: 1100px) { .fbox { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+h3.sub { font-size: 16px; margin: 14px 0 6px; }
 </style>
 </head>
 <body>
@@ -276,23 +279,36 @@ function scope() {
   const a = $('fSec').value, b = $('fVil').value, q = norm($('q').value);
   return S.filter(s => (!a || s.sec === a) && (!b || s.dist === b) && (!q || s.text.includes(q)));
 }
+// ---------------------------------------------------------------- ONE FUNNEL: every field house sits in exactly one box, the boxes add up to the total
+const FUN = [['TODO', 'To survey', 'not visited yet', '#9aa5b8'], ['REVISIT', 'Not available', 'customer away – revisit', '#c9a227'], ['V_NO', 'Consent No', 'refused', '#b5651d'],
+  ['READY', 'Installable now', 'Feasible + Special structure', '#1e8e3e'], ['V_ACT', 'Needs action', 'install once fixed', '#e8a317'], ['RULED', 'Ruled out', 'not eligible / not feasible', '#c5221f']];
+function fbox(s) {
+  if (!(s.field || s.sv)) return '';
+  if (!s.sv) return s.na ? 'REVISIT' : 'TODO';
+  if (s.v === 'Consent No') return 'V_NO';
+  if (READYS(s)) return 'READY';
+  if (s.v === 'Needs action') return 'V_ACT';
+  return 'RULED';                                                        // Not eligible / Not feasible
+}
 // ---------------------------------------------------------------- lists behind the badges
 const LISTS = {
-  TODO: { t: 'To survey – not met yet', f: s => s.field && !s.sv, chips: [['', 'All'], ['p1', 'On the portal'], ['p2', 'Not on the portal'], ['rv', 'Visited – customer not available']], c: { p1: s => s.prio === 'P1', p2: s => s.prio === 'P2', rv: s => !!s.na } },
+  TODO: { t: 'To survey – not visited yet', f: s => fbox(s) === 'TODO', chips: [['', 'All'], ['p1', 'On the portal'], ['p2', 'Not on the portal']], c: { p1: s => s.prio === 'P1', p2: s => s.prio === 'P2' } },
   SHEET: { t: 'Sheet roof (ACC / tin / CGI) – consent Yes', f: s => !!s.sv && s.v !== 'Consent No' && /^Sheet/.test(s.sv[5]),
     chips: [['', 'All'], ['go', 'Can go ahead'], ['out', 'Ruled out']], c: { go: s => GO(s.v), out: s => s.v === 'Not eligible' || s.v === 'Not feasible' } },
-  READY: { t: 'Installable now – Feasible + Special structure (+ Needs action accepted after the fix)', f: READYS, chips: [] },
+  READY: { t: 'Installable now – Feasible + Special structure (+ Needs action accepted after the fix)', f: s => fbox(s) === 'READY',
+    chips: [['', 'All'], ['f', 'Feasible'], ['sheet', 'Special – sheet roof'], ['mud', 'Special – mud roof'], ['fix', 'Needs action – fixed']],
+    c: { f: s => s.v === 'Feasible', sheet: s => s.v === 'Special structure' && /^Sheet/.test(s.sv[5]), mud: s => s.v === 'Special structure' && /^Mud/.test(s.sv[5]), fix: s => s.v === 'Needs action' } },
   GO: { t: 'Can go ahead – Feasible, Special structure, Needs action', f: s => GO(s.v), chips: [['', 'All'], ['dl', 'Sent to the Department'], ['nodl', 'Not sent yet']], c: { dl: s => s.sv[2], nodl: s => !s.sv[2] } },
   V_F: { t: 'Feasible', f: s => s.v === 'Feasible', chips: [] },
   V_SP: { t: 'Special structure – sheet or mud roof', f: s => s.v === 'Special structure', chips: [['', 'All'], ['sheet', 'Sheet roof'], ['mud', 'Mud roof']], c: { sheet: s => /^Sheet/.test(s.sv[5]), mud: s => /^Mud/.test(s.sv[5]) } },
-  V_ACT: { t: 'Needs action first – meter, earth pits or shade', f: s => s.v === 'Needs action', chips: [['', 'All'], ['meter', 'Meter absent / burnt / not reading'], ['pits', 'Earth pits short'], ['shade', 'Heavy shade']],
+  V_ACT: { t: 'Needs action – install once fixed (meter, earth pits, shade, bill name)', f: s => fbox(s) === 'V_ACT', chips: [['', 'All'], ['meter', 'Meter absent / burnt / not reading'], ['pits', 'Earth pits short'], ['shade', 'Heavy shade']],
     c: { meter: s => /meter/.test(s.sv[12]), pits: s => /earth pits/.test(s.sv[12]), shade: s => /shade/.test(s.sv[12]) } },
   V_NE: { t: 'Not eligible – above 200 units or 3 phase', f: s => s.v === 'Not eligible', chips: [] },
   V_NF: { t: 'Not feasible – thatched, tiled / sloped or weak roof, no space', f: s => s.v === 'Not feasible', chips: [] },
-  V_NO: { t: 'Consent No', f: s => s.v === 'Consent No', chips: [] },
+  V_NO: { t: 'Consent No – refused', f: s => fbox(s) === 'V_NO', chips: [] },
   TODAY: { t: 'Surveyed today', f: s => s.sv && String(s.sv[0]).slice(0, 10) === istDay(0), chips: [] },
-  RULED: { t: 'Ruled out – not eligible or not feasible', f: s => s.v === 'Not eligible' || s.v === 'Not feasible', chips: [['', 'All'], ['ne', 'Not eligible'], ['nf', 'Not feasible']], c: { ne: s => s.v === 'Not eligible', nf: s => s.v === 'Not feasible' } },
-  REVISIT: { t: 'Customer not available – revisit', f: s => !!s.na && !s.sv, chips: [['', 'All'], ['n3', '3 visits or more']], c: { n3: s => s.na[0] >= 3 } },
+  RULED: { t: 'Ruled out – not eligible or not feasible', f: s => fbox(s) === 'RULED', chips: [['', 'All'], ['ne', 'Not eligible'], ['nf', 'Not feasible']], c: { ne: s => s.v === 'Not eligible', nf: s => s.v === 'Not feasible' } },
+  REVISIT: { t: 'Not available – customer away, revisit', f: s => fbox(s) === 'REVISIT', chips: [['', 'All'], ['n3', '3 visits or more']], c: { n3: s => s.na[0] >= 3 } },
   DONE: { t: 'Already installed – not for the survey', f: s => s.done, chips: [['', 'All'], ['dcr', 'DCR done'], ['ins', 'Installed, no DCR']], c: { dcr: s => s.prio === 'DCR', ins: s => s.prio === 'INST' } },
   ULA: { t: 'ULA created (not installed)', f: s => s.prio === 'ULA', chips: [] },
   PRE: { t: 'Consent collected before the app', f: s => s.prio === 'PRE', chips: [] },
@@ -343,19 +359,26 @@ function goalView(A, c) {
   return '<div class="goal"><div class="top"><div><div class="small muted">Installable now – Feasible + Special structure</div><div class="big">' + N(rd) + ' <small>/ ' + N(T) + ' target' + (na ? ' · + ' + N(na) + ' Needs action, counted once fixed' : '') + '</small></div></div>' +
     '<div style="text-align:right"><div class="small muted">Survey ends ' + dm(end) + ' · MNRE cut-off ' + dm(D.portalEnd || '2026-12-15') + '</div><div style="font-size:22px;font-weight:700;color:var(--' + (days <= 5 ? 'bad' : 'warn') + ')">' + days + ' day' + (days === 1 ? '' : 's') + ' left</div></div></div>' +
     '<div class="bar"><div style="width:' + Math.max(pct, 1) + '%"></div></div><div style="font-weight:600;color:var(--' + col + ')">' + msg + '</div></div>' +
-    '<div class="badges">' +
-      b('data-list="READY"', rd ? 'g' : '', 'Installable now', N(rd), 'Feasible ' + N(c['Feasible']) + ' · Special ' + N(c['Special structure']) + (rd > (c['Feasible'] || 0) + (c['Special structure'] || 0) ? ' · fixed ' + N(rd - (c['Feasible'] || 0) - (c['Special structure'] || 0)) : '')) +
-      b('data-list="TODO"', '', 'To survey', N(c.todo), 'of ' + N(c.field) + ' field houses') +
+    funnelView(A) +
+    '<h3 class="sub">Today and other figures</h3><div class="badges">' +
       b('data-list="TODAY"', (svd[today] || 0) ? 'g' : 'r', 'Surveyed today', N(svd[today] || 0), 'yesterday ' + N(svd[istDay(1)] || 0)) +
-      b('data-list="REVISIT"', c.rv ? 'a' : '', 'Not available', N(c.rv), 'customer away – revisit') +
-      b('data-list="V_NO"', c.met ? (cons / c.met >= 0.7 ? 'g' : cons / c.met >= 0.5 ? 'a' : 'r') : '', 'Consent yes', c.met ? Math.round(cons * 100 / c.met) + '%' : '–', N(cons) + ' yes · ' + N(c['Consent No']) + ' no (' + (c.met ? Math.round((c['Consent No'] || 0) * 100 / c.met) : 0) + '%) of ' + N(c.met) + ' met') +
-      b('data-list="SHEET"', '', 'Sheet roofs – consent', N(A.filter(LISTS.SHEET.f).length), 'ACC / tin / CGI') +
-      b('data-list="V_ACT"', c['Needs action'] ? 'a' : '', 'Needs action', N(c['Needs action']), 'meter, earth pits, shade') +
-      b('data-list="RULED"', '', 'Ruled out', N(ruled), 'not eligible ' + N(c['Not eligible']) + ' · not feasible ' + N(c['Not feasible'])) +
       b('data-page="sup"', sw ? 'g' : 'r', 'Supervisors working today', N(sw), 'target ' + (D.dayTarget || 25) + ' houses each') +
+      b('data-list="V_NO"', c.met ? (cons / c.met >= 0.7 ? 'g' : cons / c.met >= 0.5 ? 'a' : 'r') : '', 'Consent rate', c.met ? Math.round(cons * 100 / c.met) + '%' : '–', N(cons) + ' yes · ' + N(c['Consent No']) + ' no of ' + N(c.met) + ' met') +
+      b('data-list="SHEET"', '', 'Sheet roofs – consent', N(A.filter(LISTS.SHEET.f).length), 'ACC / tin / CGI') +
       b('data-list="ULA"', 'g', 'ULA created', N(c.ula), 'not installed yet') +
       (alerts ? b('id="alertsBtn"', 'a', 'Alerts', N(alerts), 'something has gone quiet') : '') +
     '</div>' + (alerts ? '<div id="alertsBox" hidden>' + quietBox() + '</div>' : '');
+}
+// where every field house stands: one bar + six boxes that add up to the total (same boxes and names as the Lists page)
+function funnelView(A) {
+  const n = {}; FUN.forEach(f => n[f[0]] = 0); let tot = 0; A.forEach(s => { const k = fbox(s); if (k) { n[k]++; tot++; } });
+  const pc = v => tot ? v * 100 / tot : 0, R = A.filter(s => fbox(s) === 'READY'), f = R.filter(s => s.v === 'Feasible').length, sh = R.filter(s => s.v === 'Special structure' && /^Sheet/.test(s.sv[5])).length,
+    md = R.filter(s => s.v === 'Special structure' && /^Mud/.test(s.sv[5])).length, fx = R.filter(s => s.v === 'Needs action').length;
+  const sub = { READY: 'Feasible ' + N(f) + ' · Sheet ' + N(sh) + ' · Mud ' + N(md) + (fx ? ' · fixed ' + N(fx) : ''), RULED: 'not eligible ' + N(A.filter(s => fbox(s) === 'RULED' && s.v === 'Not eligible').length) + ' · not feasible ' + N(A.filter(s => fbox(s) === 'RULED' && s.v === 'Not feasible').length) };
+  return '<h3 class="sub">Where the ' + N(tot) + ' field houses stand <span class="small muted">– every house is in one box only; the boxes add up to ' + N(tot) + '</span></h3>' +
+    '<div class="fbar">' + FUN.map(x => n[x[0]] ? '<div data-list="' + x[0] + '" title="' + x[1] + ': ' + N(n[x[0]]) + '" style="flex:' + n[x[0]] + ';background:' + x[3] + '">' + (pc(n[x[0]]) >= 6 ? N(n[x[0]]) : '') + '</div>' : '').join('') + '</div>' +
+    '<div class="fbox">' + FUN.map(x => '<button class="bdg" data-list="' + x[0] + '"><div class="l"><span class="d" style="background:' + x[3] + '"></span>' + x[1] + '</div><div class="v">' + N(n[x[0]]) +
+      ' <small class="muted" style="font-size:14px;font-weight:400">' + (tot ? Math.round(pc(n[x[0]])) : 0) + '%</small></div><div class="s">' + (sub[x[0]] || x[2]) + '</div></button>').join('') + '</div>';
 }
 function dash() {
   const A = scope(), c = counts(A), m = D.meta || {};
@@ -471,14 +494,15 @@ function listRows() {
   const L = LISTS[LIST || 'TODO'], A = scope().filter(L.f);
   return L.c && CHIP ? A.filter(L.c[CHIP]) : A;
 }
-const CHIP_LABEL = { TODO: 'To survey', REVISIT: 'Not available', GO: 'Can go ahead', V_F: 'Feasible', V_SP: 'Special structure', V_ACT: 'Needs action', V_NE: 'Not eligible', V_NF: 'Not feasible', V_NO: 'Consent No',
+const CHIP_LABEL = { READY: 'Installable now', RULED: 'Ruled out', SHEET: 'Sheet roofs – consent', TODO: 'To survey', REVISIT: 'Not available', GO: 'Can go ahead', V_F: 'Feasible', V_SP: 'Special structure', V_ACT: 'Needs action', V_NE: 'Not eligible', V_NF: 'Not feasible', V_NO: 'Consent No',
   DONE: 'Already installed', ULA: 'ULA created', PRE: 'Consent taken earlier', CONSENT_ACC: 'Consent accepted – no ULA', CA_NV: 'CA not verified', REJ: 'Rejected by portal', MOB: 'Mobile shared', BACK: 'Went back', PROB: 'Data problems' };
-const CHIP_GROUPS = [['Field', ['TODO', 'REVISIT']], ['Survey result', ['GO', 'V_F', 'V_SP', 'V_ACT', 'V_NE', 'V_NF', 'V_NO']], ['Left out', ['DONE', 'ULA', 'PRE', 'CONSENT_ACC', 'CA_NV']], ['Attention', ['REJ', 'MOB', 'BACK', 'PROB']]];
+const CHIP_GROUPS = [['Field houses', ['TODO', 'REVISIT', 'V_NO', 'READY', 'V_ACT', 'RULED']], ['Other lists', ['SHEET']], ['Left out', ['DONE', 'ULA', 'PRE', 'CONSENT_ACC', 'CA_NV']], ['Attention', ['REJ', 'MOB', 'BACK', 'PROB']]];
 function listPage() {
   if (!LIST) LIST = 'TODO';
   const L = LISTS[LIST], R = listRows();
   $('page').innerHTML = CHIP_GROUPS.map((g, gi) => '<div class="chips lc g' + gi + '"><span class="gl">' + g[0] + '</span>' +
-      g[1].map(k => '<button class="chip' + (k === LIST ? ' on' : '') + '" data-lst="' + k + '">' + esc(CHIP_LABEL[k]) + '</button>').join('') + '</div>').join('') +
+      g[1].map(k => '<button class="chip' + (k === LIST ? ' on' : '') + '" data-lst="' + k + '">' + esc(CHIP_LABEL[k]) + (gi === 0 ? ' <b>' + N(scope().filter(LISTS[k].f).length) + '</b>' : '') + '</button>').join('') +
+      (gi === 0 ? '<span class="small muted">= ' + N(scope().filter(s => fbox(s)).length) + ' field houses</span>' : '') + '</div>').join('') +
     (L.chips.length ? '<div class="chips">' + L.chips.map(c => { const A0 = scope().filter(L.f), k = L.c && L.c[c[0]] ? A0.filter(L.c[c[0]]).length : A0.length;
       return '<button class="chip' + (c[0] === CHIP ? ' on' : '') + '" data-chip="' + c[0] + '">' + esc(c[1]) + ' <b>' + N(k) + '</b></button>'; }).join('') + '</div>' : '') +
     '<div class="toolbar"><h2>' + N(R.length) + ' service numbers</h2>' + (can.work() ? '<button class="btn" id="csv">⬇ This list (CSV)</button>' : '') + '</div>' +
