@@ -279,6 +279,8 @@ function scope() {
 // ---------------------------------------------------------------- lists behind the badges
 const LISTS = {
   TODO: { t: 'To survey – not met yet', f: s => s.field && !s.sv, chips: [['', 'All'], ['p1', 'On the portal'], ['p2', 'Not on the portal'], ['rv', 'Visited – customer not available']], c: { p1: s => s.prio === 'P1', p2: s => s.prio === 'P2', rv: s => !!s.na } },
+  SHEET: { t: 'Sheet roof (ACC / tin / CGI) – consent Yes', f: s => !!s.sv && s.v !== 'Consent No' && /^Sheet/.test(s.sv[5]),
+    chips: [['', 'All'], ['go', 'Can go ahead'], ['out', 'Ruled out']], c: { go: s => GO(s.v), out: s => s.v === 'Not eligible' || s.v === 'Not feasible' } },
   READY: { t: 'Installable now – Feasible + Special structure (+ Needs action accepted after the fix)', f: READYS, chips: [] },
   GO: { t: 'Can go ahead – Feasible, Special structure, Needs action', f: s => GO(s.v), chips: [['', 'All'], ['dl', 'Sent to the Department'], ['nodl', 'Not sent yet']], c: { dl: s => s.sv[2], nodl: s => !s.sv[2] } },
   V_F: { t: 'Feasible', f: s => s.v === 'Feasible', chips: [] },
@@ -346,7 +348,8 @@ function goalView(A, c) {
       b('data-list="TODO"', '', 'To survey', N(c.todo), 'of ' + N(c.field) + ' field houses') +
       b('data-list="TODAY"', (svd[today] || 0) ? 'g' : 'r', 'Surveyed today', N(svd[today] || 0), 'yesterday ' + N(svd[istDay(1)] || 0)) +
       b('data-list="REVISIT"', c.rv ? 'a' : '', 'Not available', N(c.rv), 'customer away – revisit') +
-      b('data-list="V_NO"', '', 'Consent yes / no', N(cons) + ' / ' + N(c['Consent No']), 'all days') +
+      b('data-list="V_NO"', c.met ? (cons / c.met >= 0.7 ? 'g' : cons / c.met >= 0.5 ? 'a' : 'r') : '', 'Consent yes', c.met ? Math.round(cons * 100 / c.met) + '%' : '–', N(cons) + ' yes · ' + N(c['Consent No']) + ' no (' + (c.met ? Math.round((c['Consent No'] || 0) * 100 / c.met) : 0) + '%) of ' + N(c.met) + ' met') +
+      b('data-list="SHEET"', '', 'Sheet roofs – consent', N(A.filter(LISTS.SHEET.f).length), 'ACC / tin / CGI') +
       b('data-list="V_ACT"', c['Needs action'] ? 'a' : '', 'Needs action', N(c['Needs action']), 'meter, earth pits, shade') +
       b('data-list="RULED"', '', 'Ruled out', N(ruled), 'not eligible ' + N(c['Not eligible']) + ' · not feasible ' + N(c['Not feasible'])) +
       b('data-page="sup"', sw ? 'g' : 'r', 'Supervisors working today', N(sw), 'target ' + (D.dayTarget || 25) + ' houses each') +
@@ -546,7 +549,7 @@ async function surveyPage(reload) {
     (!can.work() ? '' : '<div class="toolbar"><button class="btn pri" id="svNew"' + (fresh.length ? '' : ' disabled') + '>⬇ Download new (' + fresh.length + ')</button>' +
     '<span class="small muted">' + (fresh.length ? 'Excel ' + gc(2) + ' · folder 1: ' + gc(1) + ' · folder 2: ' + gc(2) + ' · folder 3: ' + gc(3) : '') + '</span><span class="grow"></span>' +
     '<select id="svAgain"' + ((SVD.batches || []).length ? '' : ' disabled') + '><option value="">Download again…</option>' + (SVD.batches || []).map(b => '<option value="' + esc(b.id) + '">' + esc(svBatchLabel(b)) + ' (' + b.n + ')</option>').join('') + '</select>' +
-    '<button class="btn" id="svXls" title="Every answer, verdict and photo links">⬇ Full survey (Excel)</button><button class="btn" id="svBoq">⬇ Material estimate</button><button class="btn" id="svDept" title="Department format">⬇ For Department (Excel)</button><button class="btn" id="svEE">⬇ Mobile changes for EE</button><button class="btn" id="svReload">↻</button></div>') +
+    '<button class="btn" id="svXls" title="Every answer, verdict and photo links">⬇ Full survey (Excel)</button><button class="btn" id="svBoq">⬇ Material estimate</button><button class="btn" id="svRoof" title="Consented houses: roof type entered and as the AI saw it – sheet-roof and mud-roof tabs">⬇ Roof types (consented)</button><button class="btn" id="svDept" title="Department format">⬇ For Department (Excel)</button><button class="btn" id="svEE">⬇ Mobile changes for EE</button><button class="btn" id="svReload">↻</button></div>') +
     (rows.length ? '<div class="tw"><table><thead><tr><th>Surveyed</th><th>Service no.</th><th>Beneficiary</th><th>Verdict</th><th>Mobile (working / DB)</th><th>Distribution</th><th>Download folder</th><th>Location</th><th>Surveyor</th><th>House</th><th>Consent</th></tr></thead><tbody>' +
       rows.map(r => '<tr class="' + (r.batch ? 'svdone' : '') + '"><td>' + esc(dmy(r.at)) +
         (r.batch ? '<br><span class="b">⬇ ' + esc(bt[r.batch] ? svBatchLabel(bt[r.batch]) : 'downloaded') + '</span>' : '') +
@@ -841,6 +844,7 @@ document.addEventListener('click', async e => {
   if (t.id === 'csv') return csvDownload(listRows(), 'Yemmiganur_' + LIST + (CHIP ? '_' + CHIP : '') + '.csv');
   if (t.id === 'boqXls') { t.disabled = true; try { const o = await run('boqExcel', KEY, null); saveB64(o); toast(o.n + ' houses – ' + o.name); } catch (er) { toast(er.message || er, 6000); } t.disabled = false; return; }
   if (t.id === 'svBoq') return svFile(t, 'boqExcel');
+  if (t.id === 'svRoof') return svFile(t, 'roofReport');
   if (t.id === 'reload') return load(true).then(() => { if (PAGE === 'survey') surveyPage(true); });
   if (t.id === 'logout') return logoutNow();
   if (t.id === 'svNew') { const ids = svRows().filter(r => !r.batch).map(r => r.id); if (!ids.length) return toast('Nothing new to download.'); return svBatch(t, 'surveyBatchNew', [ids, svFilterLabel()], true); }
