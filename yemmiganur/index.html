@@ -171,7 +171,7 @@ select{width:100%;font:inherit;color:inherit;background:var(--card);border:1px s
       <input id="mob" class="mono" inputmode="tel" placeholder="10 digits / 10 అంకెలు">
       <div id="mobMsg"></div>
       <label for="alt">Alternate mobile <span class="te">మరో మొబైల్ (కుటుంబం)</span></label>
-      <input id="alt" class="mono" inputmode="tel" placeholder="optional / ఐచ్ఛికం">
+      <input id="alt" class="mono" inputmode="tel" placeholder="optional / తప్పనిసరి కాదు">
     </div>
     <div class="card"><h2>Consent <span class="te">సమ్మతి</span></h2>
       <label>Does the customer agree to solar? * <span class="te">సోలార్‌కు కస్టమర్ అంగీకరిస్తున్నారా?</span></label>
@@ -195,7 +195,7 @@ select{width:100%;font:inherit;color:inherit;background:var(--card);border:1px s
         <label>Photo of the bill * <span class="te">కరెంట్ బిల్లు ఫోటో</span></label>
         <div class="pblk" data-k="bill"><div class="thumb hidden"><img alt="Bill"></div><div class="btns"><button data-cam="bill">📷 Camera</button><button data-gal="bill">🖼 Gallery</button></div></div>
         <label class="chk"><input type="checkbox" id="noBill"> No bill at the house <span class="te">ఇంట్లో బిల్లు లేదు</span></label>
-        <label>Photo of the meter <span class="small" id="meterReq">(optional / ఐచ్ఛికం)</span></label>
+        <label>Photo of the meter <span class="small" id="meterReq">(optional / తప్పనిసరి కాదు)</span></label>
         <div class="pblk" data-k="meterPh"><div class="thumb hidden"><img alt="Meter"></div><div class="btns"><button data-cam="meterPh">📷 Camera</button><button data-gal="meterPh">🖼 Gallery</button></div></div>
       </div>
       <div class="card"><h2>House and roof <span class="te">ఇల్లు, పైకప్పు</span></h2>
@@ -217,7 +217,7 @@ select{width:100%;font:inherit;color:inherit;background:var(--card);border:1px s
         <div class="seg" id="signal"><button data-v="Good">Good <span class="te">బాగుంది</span></button><button data-v="Weak">Weak <span class="te">తక్కువ</span></button><button data-v="None">None <span class="te">లేదు</span></button></div>
         <label>House photo 2 * <span class="te">ఇంటి ఫోటో 2 (పైకప్పు కనిపించేలా)</span></label>
         <div class="pblk" data-k="photo2"><div class="thumb hidden"><img alt="House 2"></div><div class="btns"><button data-cam="photo2">📷 Camera</button><button data-gal="photo2">🖼 Gallery</button></div></div>
-        <label>Photo on the roof <span class="small">(optional / ఐచ్ఛికం)</span></label>
+        <label>Photo on the roof <span class="small">(optional / తప్పనిసరి కాదు)</span></label>
         <div class="pblk" data-k="roofPh"><div class="thumb hidden"><img alt="Roof"></div><div class="btns"><button data-cam="roofPh">📷 Camera</button><button data-gal="roofPh">🖼 Gallery</button></div></div>
       </div>
       <div class="card"><h2>Technical <span class="te">సాంకేతిక వివరాలు</span></h2>
@@ -250,7 +250,7 @@ select{width:100%;font:inherit;color:inherit;background:var(--card);border:1px s
     <div id="cfInfo" class="msg m-info">Scan the signed form: hold the phone above it, fill the screen. No Aadhaar. <span class="te">సంతకం చేసిన ఫారం పైన ఫోన్ పట్టి స్కాన్ చేయండి. ఆధార్ వద్దు.</span></div>
     <div class="thumb hidden" id="cfWrap"><img id="cf" alt="Consent form"></div>
     <div class="btns"><button id="cfCam">📄 Scan <span class="te">స్కాన్</span></button><button id="cfFile">📎 PDF / photo</button></div></div>
-  <div class="card hidden" id="rmCard"><h2>Remarks <span class="te">వ్యాఖ్యలు</span> <span class="small">(optional)</span></h2><textarea id="remarks" rows="2" maxlength="300"></textarea></div>
+  <div class="card hidden" id="rmCard"><h2>Remarks <span class="te">వ్యాఖ్యలు</span> <span class="small">(optional / తప్పనిసరి కాదు)</span></h2><textarea id="remarks" rows="2" maxlength="300"></textarea></div>
   <ul class="errors" id="err"></ul>
   <button class="primary" id="submit" style="width:100%;padding:14px;font-size:16px;margin:8px 0 30px">Submit survey</button>
   <input type="file" id="camIn" accept="image/*" capture="environment" class="hidden">
@@ -375,7 +375,7 @@ function layout() {
   $('soilBox').classList.toggle('hidden', !F.pits || F.pits === 'No soil (all concrete)');
   $('dirBox').classList.toggle('hidden', F.trees !== 'Yes'); if (F.trees === 'Yes') compassOn();
   $('ph1Title').innerHTML = yes ? 'Customer holding the signed form, in front of the house * <span class="te">సంతకం చేసిన ఫారం పట్టుకున్న కస్టమర్, ఇంటి ముందు</span>' : 'House photo * <span class="te">ఇంటి ఫోటో</span>';
-  $('meterReq').innerHTML = F.meter && F.meter !== 'Working' ? '* (meter place / మీటర్ స్థలం)' : '(optional / ఐచ్ఛికం)';
+  $('meterReq').innerHTML = F.meter && F.meter !== 'Working' ? '* (meter place / మీటర్ స్థలం)' : '(optional / తప్పనిసరి కాదు)';
   $('submit').innerHTML = F.avail === 'No' ? 'Save visit (not available) <span class="te">సేవ్</span>' : no ? 'Save (consent No) <span class="te">సేవ్</span>' : 'Submit survey <span class="te">సర్వే సమర్పించండి</span>';
   verdictShow();
 }
@@ -516,7 +516,11 @@ function snCheck() {
     if (st.done) return block('Already installed – no survey needed. / ఇప్పటికే ఏర్పాటైంది.');
     if (st.ula) return block('ULA already created – no survey needed.');
     if (st.prio === 'PRE') return block('Consent already collected earlier – no survey needed.');
-    if (!PRT[st.prio] && !st.last) return block('This house is not for the survey.' + PM);
+    if (!PRT[st.prio] && !st.last) return block(({                        // say WHY it is left out, not just "not for the survey"
+      CA_NV: 'MNRE portal: CA not verified or NOT eligible for this house – the portal will not take it, so no survey. / MNRE పోర్టల్‌లో ఈ ఇంటికి అర్హత లేదు.',
+      CONSENT_ACC: 'Consent already accepted on the MNRE portal – no survey needed. / పోర్టల్‌లో సమ్మతి ఇప్పటికే ఆమోదించబడింది.',
+      BAD: 'This number has a problem in the department files (portal rejected it). / శాఖ ఫైళ్లలో సమస్య.'
+    }[st.prio] || 'This house is not for the survey.') + PM);
     F.site = { prio: st.prio, dist: st.dist, ok: true, sn }; fillHouse(sn, st.name, st.dbmob, st.dist); $('formBody').classList.remove('hidden');
     $('snMsg').innerHTML = '<div class="msg ' + (st.last ? 'm-warn' : 'm-ok') + '">' + esc(st.dist) + (st.last ? ' · Already surveyed on ' + esc(st.last.at) + ' by ' + esc(st.last.by) + '. Submitting again replaces it.' : ' ✓') + '</div>';
     gps();
