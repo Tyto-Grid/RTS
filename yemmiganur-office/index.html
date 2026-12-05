@@ -283,7 +283,7 @@ function scope() {
 const FUN = [['TODO', 'To survey', 'not visited yet', '#9aa5b8'], ['REVISIT', 'Not available', 'customer away – revisit', '#c9a227'], ['V_NO', 'Consent No', 'refused', '#b5651d'],
   ['READY', 'Installable now', 'Feasible + Special structure', '#1e8e3e'], ['V_ACT', 'Needs action', 'install once fixed', '#e8a317'], ['RULED', 'Ruled out', 'not eligible / not feasible', '#c5221f']];
 function fbox(s) {
-  if (!(s.field || s.sv)) return '';
+  if (s.done || !(s.field || s.sv)) return '';                          // installed houses never enter the funnel or the target, even if surveyed
   if (!s.sv) return s.na ? 'REVISIT' : 'TODO';
   if (s.v === 'Consent No') return 'V_NO';
   if (READYS(s)) return 'READY';

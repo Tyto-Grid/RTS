@@ -488,7 +488,6 @@ function openForm(h) {               // h = house row from the list, or null (ty
 function liveCheck(h) {
   call('houseStatus', h[0]).then(st => {
     if ($('sn').value !== h[0] || !st) return;
-    if (st.done || st.ula) { block((st.done ? 'Already installed' : 'ULA already created') + ' – no survey needed. / సర్వే అవసరం లేదు.'); return; }
     if (!st.last) return;
     h[4] = st.last.at; h[5] = st.last.by;
     $('snMsg').innerHTML = '<div class="msg m-bad"><b>Already surveyed by ' + esc(st.last.by) + '</b> on ' + esc(st.last.at) + '. Go to the next house. <span class="te">ఇప్పటికే సర్వే అయింది – తదుపరి ఇంటికి వెళ్లండి.</span></div>';
@@ -512,9 +511,8 @@ function snCheck() {
       if (st.last) $('snMsg').innerHTML += '<div class="msg m-warn">Already surveyed on ' + esc(st.last.at) + ' by ' + esc(st.last.by) + '. Submitting again replaces it.</div>';
       gps(); return; }
     if (!st.known || st.notOurs) return block('Not a Yemmiganur service number, or not ours.' + PM);
-    if (st.done) return block('Already installed – no survey needed. / ఇప్పటికే ఏర్పాటైంది.');
     // same survey for every house whatever its portal status (5-12-2026) – the status is only shown
-    const PST = { ULA: 'ULA already created on the portal', PRE: 'Consent collected earlier (before the app)',
+    const PST = { DCR: 'Already installed – DCR done', INST: 'Already installed (no DCR yet)', ULA: 'ULA already created on the portal', PRE: 'Consent collected earlier (before the app)',
       CONSENT_ACC: 'Consent already accepted on the portal', CA_NV: 'Portal: CA not verified / not eligible', BAD: 'Department files show a problem with this number', OTHER: '' }[st.prio] || '';
     F.site = { prio: st.prio, dist: st.dist, ok: true, sn }; fillHouse(sn, st.name, st.dbmob, st.dist); $('formBody').classList.remove('hidden');
     $('snMsg').innerHTML = '<div class="msg ' + (st.last ? 'm-warn' : 'm-ok') + '">' + esc(st.dist) + (PST ? ' · ' + esc(PST) + '. Survey it fully and take our consent.' : '') + (st.last ? ' · Already surveyed on ' + esc(st.last.at) + ' by ' + esc(st.last.by) + '. Submitting again replaces it.' : ' ✓') + '</div>';
