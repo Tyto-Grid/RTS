@@ -247,7 +247,7 @@ const ROLE_T = { owner: 'Administrator', manager: 'Manager', mis: 'MIS', viewer:
 const PRIO = { P1: ['ok', 'On portal · consent'], P2: ['warn', 'Not on portal · Excel + consent'], DCR: ['', 'DCR done'], INST: ['', 'Installed (no DCR)'], ULA: ['', 'ULA created'],
   BAD: ['bad', 'Bad service number'], CONSENT_ACC: ['bad', 'Consent accepted – no ULA'], CA_NV: ['bad', 'CA not verified'], PRE: ['warn', 'Consent taken earlier'], OTHER: ['', 'Other'], NEW: ['warn', 'Not in any file'] };
 const PR = k => PRIO[k] || PRIO.OTHER;
-const PGRP = ['P1', 'P2'];
+const PGRP = ['P1', 'P2', 'ULA', 'PRE', 'CONSENT_ACC', 'CA_NV', 'BAD', 'OTHER'];   // all go to the field, whatever the portal status
 const GROUP = { 1: ['ok', 'Folder 1 · upload consent now'], 2: ['warn', 'Folder 2 · Excel first'], 3: ['bad', 'Folder 3 · check first'] };
 const VERD = ['Feasible', 'Special structure', 'Needs action', 'Not eligible', 'Not feasible', 'Consent No'];
 const VCLS = { 'Feasible': 'ok', 'Special structure': 'acc', 'Needs action': 'warn', 'Not eligible': 'bad', 'Not feasible': 'bad', 'Consent No': '' };

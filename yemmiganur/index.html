@@ -287,8 +287,7 @@ const norm = s => String(s || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
 const SN_RE = /^86\d{11}$/;
 const DAY = 25, GPS_MAX = 30, FENCE_OK = 3000, FENCE_MAX = 5000;
 const PM = ' Contact PM. / PM ని సంప్రదించండి.';
-const PR = { 1: ['t1', 'On portal'], 2: ['t2', 'Excel first'] };
-const PRT = { P1: 1, P2: 2 };
+const PR = { 1: ['t1', 'On portal'], 2: ['t2', 'Excel first'], 3: ['t3', 'Portal: other'] };
 const VCLS = { 'Feasible': 't1', 'Special structure': 't3', 'Needs action': 't2', 'Not eligible': 'trv', 'Not feasible': 'trv', 'Consent No': 'tdone' };
 const VTE = { 'Feasible': 'సాధ్యం', 'Special structure': 'ప్రత్యేక స్ట్రక్చర్', 'Needs action': 'ముందు సరిచేయాలి', 'Not eligible': 'అర్హత లేదు', 'Not feasible': 'సాధ్యం కాదు', 'Consent No': 'సమ్మతి లేదు' };
 // server calls go to the Apps Script back end (exec URL in /yemmiganur/config.js). A network failure is marked e.offline.
@@ -427,7 +426,7 @@ function drawDists() {
   const q = norm($('dq').value), L = DISTS.filter(d => !q || norm(d.d).includes(q) || norm(d.sec).includes(q));
   $('dMsg').classList.toggle('hidden', !!L.length); if (!L.length) $('dMsg').textContent = DISTS.length ? 'No village matches.' : 'No houses to survey.';
   $('dList').innerHTML = L.map(d => '<button class="row" data-d="' + esc(d.d) + '"><span class="l"><b>' + esc(d.d) + '</b><div class="n">' + esc(d.sec || '') +
-    (d.done ? ' · ' + d.done + ' surveyed' : '') + '</div></span><span><span class="tag t1">' + ((d.p1 || 0) + (d.p2 || 0)) + '</span></span></button>').join('');
+    (d.done ? ' · ' + d.done + ' surveyed' : '') + '</div></span><span><span class="tag t1">' + ((d.p1 || 0) + (d.p2 || 0) + (d.p3 || 0)) + '</span></span></button>').join('');
 }
 const centreOf = d => { const x = DISTS.find(z => z.d === d); return x && x.c ? x.c : null; };
 // ---------------------------------------------------------------- houses
@@ -514,15 +513,11 @@ function snCheck() {
       gps(); return; }
     if (!st.known || st.notOurs) return block('Not a Yemmiganur service number, or not ours.' + PM);
     if (st.done) return block('Already installed – no survey needed. / ఇప్పటికే ఏర్పాటైంది.');
-    if (st.ula) return block('ULA already created – no survey needed.');
-    if (st.prio === 'PRE') return block('Consent already collected earlier – no survey needed.');
-    if (!PRT[st.prio] && !st.last) return block(({                        // say WHY it is left out, not just "not for the survey"
-      CA_NV: 'MNRE portal: CA not verified or NOT eligible for this house – the portal will not take it, so no survey. / MNRE పోర్టల్‌లో ఈ ఇంటికి అర్హత లేదు.',
-      CONSENT_ACC: 'Consent already accepted on the MNRE portal – no survey needed. / పోర్టల్‌లో సమ్మతి ఇప్పటికే ఆమోదించబడింది.',
-      BAD: 'This number has a problem in the department files (portal rejected it). / శాఖ ఫైళ్లలో సమస్య.'
-    }[st.prio] || 'This house is not for the survey.') + PM);
+    // same survey for every house whatever its portal status (5-12-2026) – the status is only shown
+    const PST = { ULA: 'ULA already created on the portal', PRE: 'Consent collected earlier (before the app)',
+      CONSENT_ACC: 'Consent already accepted on the portal', CA_NV: 'Portal: CA not verified / not eligible', BAD: 'Department files show a problem with this number', OTHER: '' }[st.prio] || '';
     F.site = { prio: st.prio, dist: st.dist, ok: true, sn }; fillHouse(sn, st.name, st.dbmob, st.dist); $('formBody').classList.remove('hidden');
-    $('snMsg').innerHTML = '<div class="msg ' + (st.last ? 'm-warn' : 'm-ok') + '">' + esc(st.dist) + (st.last ? ' · Already surveyed on ' + esc(st.last.at) + ' by ' + esc(st.last.by) + '. Submitting again replaces it.' : ' ✓') + '</div>';
+    $('snMsg').innerHTML = '<div class="msg ' + (st.last ? 'm-warn' : 'm-ok') + '">' + esc(st.dist) + (PST ? ' · ' + esc(PST) + '. Survey it fully and take our consent.' : '') + (st.last ? ' · Already surveyed on ' + esc(st.last.at) + ' by ' + esc(st.last.by) + '. Submitting again replaces it.' : ' ✓') + '</div>';
     gps();
   }).catch(e => { if (!/^LOGIN/.test(e.message || '')) block(e.offline ? 'No signal – a typed number can be checked only with signal. Pick the house from the village list. / సిగ్నల్ లేదు – గ్రామ జాబితా నుండి ఎంచుకోండి.' : (e.message || e)); }), 300);
 }
