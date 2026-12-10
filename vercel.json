@@ -135,6 +135,24 @@
           "value": "no-cache"
         }
       ]
+    },
+    {
+      "source": "/atmakur/sw.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    },
+    {
+      "source": "/atmakur/config.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
     }
   ]
 }
