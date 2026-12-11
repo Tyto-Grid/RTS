@@ -427,7 +427,7 @@ function dash() {
   if (ROLE === 'sc') return scDash();
   if (ROLE === 'dept') return deptDash();
   const A = scope(), c = counts(A), m = D.meta || {};
-  $('page').innerHTML = goalView(A, c) + (can.manage() ? '<details class="det"><summary>Details – summary, deadline, material, distributions</summary>' : '<div hidden>') + brief(A, c) + deadlineBox(c) + quietBox() +
+  $('page').innerHTML = goalView(A, c) + teamTable() + (can.manage() ? '<details class="det"><summary>Details – summary, deadline, material, distributions</summary>' : '<div hidden>') + brief(A, c) + deadlineBox(c) + quietBox() +
     '<h3 class="sec">What the survey found · ' + N(c.met) + ' houses met</h3><div class="cards">' +
       card('GO', c.go, '<b>Can go ahead</b>', 'Feasible + Special structure + Needs action', 'p1') +
       card('V_F', c['Feasible'], '<b>Feasible</b>', 'install as normal', 'p1') +
@@ -516,6 +516,20 @@ function brief(A, c) {
   if (!BRIEF_SUP) run('getSupervisors', KEY, 3).then(j => { BRIEF_SUP = JSON.parse(j); const b = $('brief'); if (b && PAGE === 'dash') b.outerHTML = brief(scope(), counts(scope())); })
     .catch(() => { BRIEF_SUP = { target: D.dayTarget || 25, rows: [] }; });
   return html;
+}
+// dashboard: work by team – Kasu staff, each subcontractor, the department (11-12-2026)
+function teamTable() {
+  const T = D.teams || []; if (T.length <= 1 && !Object.keys(D.sv || {}).some(sn => D.sv[sn][17])) return '';
+  const day = istDay(0), r = {};
+  T.forEach(t => r[t.team] = { t, sv: 0, today: 0, go: 0, no: 0, nf: 0, who: new Set() });
+  Object.keys(D.sv || {}).forEach(sn => { const v = D.sv[sn], k = v[17] || ''; const x = r[k] || (r[k] = { t: { team: k, kind: v[18] || '', sups: 0, area: '' }, sv: 0, today: 0, go: 0, no: 0, nf: 0, who: new Set() });
+    x.sv++; if (GO(v[4])) x.go++; if (v[4] === 'Consent No') x.no++; if (v[4] === 'Not feasible') x.nf++; if (String(v[0]).slice(0, 10) === day) { x.today++; x.who.add(v[11]); } });
+  const rows = Object.values(r).sort((a, b) => (a.t.team === '') - (b.t.team === '') || b.sv - a.sv);
+  const KT = { '': 'Kasu staff', SC: 'Subcontractor', Dept: 'Department' };
+  return '<h3 class="sec">By team</h3><div class="tw"><table><thead><tr><th>Team</th><th>Type</th><th>Area</th><th>Supervisors</th><th>Working today</th><th>Surveys today</th><th>Surveyed</th><th>Can go ahead</th><th>Go %</th><th>Consent No</th><th>Not feasible</th></tr></thead><tbody>' +
+    rows.map(x => '<tr><td><b>' + esc(x.t.team || 'Kasu staff') + '</b></td><td>' + esc(KT[x.t.kind || ''] || '') + '</td><td class="small">' + esc(x.t.area || '–') + '</td><td>' + N(x.t.sups) + '</td><td>' + N(x.who.size) + '</td><td>' + N(x.today) +
+      '</td><td>' + N(x.sv) + '</td><td><b>' + N(x.go) + '</b></td><td>' + (x.sv ? Math.round(x.go / x.sv * 100) + '%' : '–') + '</td><td>' + N(x.no) + '</td><td>' + N(x.nf) + '</td></tr>').join('') + '</tbody></table></div>' +
+    '<p class="small muted">Supervisors = active ones. A survey stays with the team the surveyor was in when he saved it. A low Go % with many Consent No / Not feasible is worth a check in Lists → To check.</p>';
 }
 function distTable(A) {
   const g = {}, Z = () => ({ sec: '', tot: 0, done: 0, ula: 0, other: 0, field: 0, met: 0, todo: 0, go: 0, F: 0, SP: 0, ACT: 0, NE: 0, NF: 0, NO: 0 }), all = Z();
