@@ -752,13 +752,13 @@ function drawPins(L) {
     (L.length ? '' : '<tr><td colspan="7" class="muted">None yet.</td></tr>') + '</tbody></table></div>' +
     '<div class="toolbar"><input id="pName" placeholder="Name" style="width:180px;' + inp + '"><input id="pMob" placeholder="Mobile" style="width:120px;' + inp + '">' +
     '<select id="pType" style="' + inp + '"><option value="sc">Subcontractor owner</option><option value="AE">AE (view only)</option><option value="DEE">DEE (view only)</option><option value="EE">EE (view only)</option></select>' +
-    '<select id="pTeam" style="' + inp + '"><option value="">– subcontractor –</option>' + scT.map(t => '<option>' + esc(t.team) + '</option>').join('') + '</select>' +
+    '<select id="pTeam" style="' + inp + '"><option value="">' + (scT.length ? '– subcontractor –' : '– create the team above first –') + '</option>' + scT.map(t => '<option>' + esc(t.team) + '</option>').join('') + '</select>' +
     '<button class="btn pri" id="pinAdd">Add</button></div><p class="small muted">A subcontractor owner sees his team only and can add or stop his supervisors. An AE / DEE / EE sees the survey in the sections you tick – nothing can be changed or downloaded. Press WhatsApp to send each one the link and his PIN.</p>';
 }
 function teamAreasHtml() {
   if (!AREA) return '<div class="muted small">Loading…</div>';
   if (!AREA.teams.length) return '<div class="muted small">No subcontractor or department team yet – create one below.</div>';
-  return '<div class="tw"><table><thead><tr><th>Team</th><th>Type</th><th>Contact</th><th>Supervisors</th><th>Work area</th><th></th></tr></thead><tbody>' + AREA.teams.map(t => '<tr><td><b>' + esc(t.team) + '</b></td><td>' + esc(KIND_TXT[t.kind] || '') + '</td><td class="mono">' + esc(t.mob || '') + '</td><td>' + (t.sups || 0) + '</td><td class="small">' + (t.area ? esc(areaTxt(t.area)) : '<span class="flag" style="display:inline-block;padding:2px 6px">not set – sees everything</span>') + '</td><td><button class="btn" data-area="team|' + esc(t.team) + '">Set area</button></td></tr>').join('') + '</tbody></table></div>';
+  return '<div class="tw"><table><thead><tr><th>Team</th><th>Type</th><th>Contact</th><th>Supervisors</th><th>Work area</th><th></th></tr></thead><tbody>' + AREA.teams.map(t => '<tr><td><b>' + esc(t.team) + '</b></td><td>' + esc(KIND_TXT[t.kind] || '') + '</td><td class="mono">' + esc(t.mob || '') + '</td><td>' + (t.sups || 0) + '</td><td class="small">' + (t.area ? esc(areaTxt(t.area)) : '<span class="flag" style="display:inline-block;padding:2px 6px">not set – sees everything</span>') + '</td><td><button class="btn" data-area="team|' + esc(t.team) + '">Set area</button> <button class="btn" data-tmove="' + esc(t.team) + '">Move area to…</button> <button class="btn" data-tstop="' + esc(t.team) + '">Stop whole team</button></td></tr>').join('') + '</tbody></table></div>';
 }
 function drawAreaBox(who, cur) {
   AREA_WHO = who; cur = cur || { secs: [], dists: [] };
@@ -976,6 +976,16 @@ document.addEventListener('click', async e => {
   if (t.dataset.area) { const [k, v] = t.dataset.area.split('|'); if (!AREA) { toast('Loading the sections – try again in a moment.'); return; }
     const cur = k === 'team' ? (AREA.teams.find(x => x.team === v) || {}).area : ((SREG || []).find(x => x.id === v) || {}).area; drawAreaBox(k === 'team' ? { team: v } : { id: v }, cur); return; }
   if (t.id === 'areaCancel') { $('areaBox').innerHTML = ''; return; }
+  if (t.dataset.tmove) { const f = t.dataset.tmove, others = (AREA ? AREA.teams : []).filter(x => x.team !== f);
+    $('areaBox').innerHTML = '<div class="card" style="margin-top:14px;padding:14px;border:2px solid var(--accent)"><h3 style="margin:0 0 6px">Move the area of ' + esc(f) + '</h3><div class="small muted" style="margin-bottom:8px">All of its sections and distributions are added to the team you choose; ' + esc(f) + ' is left with none. Surveys already done stay with ' + esc(f) + '.</div>' +
+      (others.length ? '<select id="mvTo" style="padding:7px 9px;border:1px solid var(--line);border-radius:8px">' + others.map(x => '<option>' + esc(x.team) + '</option>').join('') + '</select> <button class="btn pri" id="mvGo" data-from="' + esc(f) + '">Move</button> ' : '<div class="flag">Create the other team first.</div>') + '<button class="btn" id="areaCancel">Cancel</button></div>';
+    $('areaBox').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+  if (t.id === 'mvGo') { t.disabled = true; try { AREA = await run('areaMove', KEY, t.dataset.from, $('mvTo').value); $('areaBox').innerHTML = ''; drawSupReg(SREG); toast('Area moved. The new team\'s phones see it at the next refresh.', 5000); } catch (er) { toast(er.message || er, 6000); t.disabled = false; } return; }
+  if (t.dataset.tstop) { const f = t.dataset.tstop, n = (SREG || []).filter(u => u.sc === f && u.on).length;
+    $('areaBox').innerHTML = '<div class="card" style="margin-top:14px;padding:14px;border:2px solid var(--bad,#b91c1c)"><h3 style="margin:0 0 6px">Stop ' + esc(f) + '?</h3><div class="small" style="margin-bottom:8px">Stops <b>' + n + '</b> supervisor' + (n === 1 ? '' : 's') + ' and the owner\'s login at once. Their surveys stay. Next: <b>Move area to…</b> to give the sections to another team, and check his Not feasible / Consent No in Lists → To check.</div>' +
+      '<button class="btn pri" id="tsGo" data-team="' + esc(f) + '">Stop the whole team</button> <button class="btn" id="areaCancel">Cancel</button></div>';
+    $('areaBox').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+  if (t.id === 'tsGo') { t.disabled = true; try { const r = await run('teamStop', KEY, t.dataset.team); AREA = r.area; $('areaBox').innerHTML = ''; drawSupReg(await run('supAdmin', KEY)); if ($('pinBox')) drawPins(await run('pinUsers', KEY)); toast('Stopped ' + r.stopped + ' supervisors and ' + r.logins + ' owner login(s).', 6000); } catch (er) { toast(er.message || er, 6000); t.disabled = false; } return; }
   if (t.id === 'pinAdd') { const ty = $('pType').value;
     if (ty === 'sc') { t.disabled = true; try { drawPins(await run('pinUserSave', KEY, '', $('pName').value, $('pMob').value, 'sc', $('pTeam').value, '', null, true)); toast('Added – press WhatsApp to send him the link and PIN.', 5000); } catch (er) { toast(er.message || er, 6000); } t.disabled = false; return; }
     if (!AREA) { toast('Loading the sections – try again in a moment.'); return; }
