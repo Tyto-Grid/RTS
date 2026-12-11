@@ -197,6 +197,15 @@ h3.sub { font-size: 16px; margin: 14px 0 6px; }
       <label class="small muted">Your email</label>
       <input id="lEmail" type="email" autocomplete="email" placeholder="name@company.com">
       <button class="btn pri" id="lSend" style="width:100%;margin-top:10px">Send login code</button>
+      <div class="small muted" style="margin:14px 0 6px;text-align:center">Subcontractor · AE · DEE – <a href="#" id="lToPin">log in with mobile + PIN</a></div>
+    </div>
+    <div id="lPinBox" style="display:none">
+      <label class="small muted">Your mobile</label>
+      <input id="lMob" inputmode="numeric" maxlength="10" placeholder="10-digit mobile">
+      <label class="small muted" style="margin-top:8px;display:block">PIN (sent to you on WhatsApp)</label>
+      <input id="lPin" inputmode="numeric" maxlength="4" placeholder="••••" style="letter-spacing:6px;font-size:20px;text-align:center">
+      <button class="btn pri" id="lPinGo" style="width:100%;margin-top:10px">Log in</button>
+      <div class="small muted" style="margin-top:10px;text-align:center"><a href="#" id="lToMail">Log in with email instead</a></div>
     </div>
     <div id="lStep2" style="display:none">
       <div class="small" id="lMsg" style="margin-bottom:8px"></div>
@@ -243,7 +252,7 @@ async function prefetch() {
 }
 const toast = (t, ms) => { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = 'none', ms || 3500); };
 const dmy = s => { const m = /^(\d{4})-(\d{2})-(\d{2})(?: (\d{2}:\d{2}))?/.exec(String(s || '')); return m ? m[3] + '-' + m[2] + (m[4] ? ' ' + m[4] : '') : String(s || ''); };
-const ROLE_T = { owner: 'Administrator', manager: 'Manager', mis: 'MIS', viewer: 'Viewer' };
+const ROLE_T = { owner: 'Administrator', manager: 'Manager', mis: 'MIS', viewer: 'Viewer', sc: 'Subcontractor', dept: 'Department officer' };
 const PRIO = { P1: ['ok', 'On portal · consent'], P2: ['warn', 'Not on portal · Excel + consent'], DCR: ['', 'DCR done'], INST: ['', 'Installed (no DCR)'], ULA: ['', 'ULA created'],
   BAD: ['bad', 'Bad service number'], CONSENT_ACC: ['bad', 'Consent accepted – no ULA'], CA_NV: ['bad', 'CA not verified'], PRE: ['warn', 'Consent taken earlier'], OTHER: ['', 'Other'], NEW: ['warn', 'Not in any file'] };
 const PR = k => PRIO[k] || PRIO.OTHER;
@@ -256,7 +265,7 @@ const READY = v => v === 'Feasible' || v === 'Special structure';   // installab
 const READYS = s => !!s.sv && (READY(s.v) || (s.v === 'Needs action' && s.sv[14] === 'Accepted'));   // + a Needs action house once the office Accepts it after the fix
 
 let D = null, S = [], MOBMAP = {}, ROLE = 'mis', PAGE = 'dash', LIST = null, CHIP = '';
-const can = { manage: () => ROLE === 'owner' || ROLE === 'manager', owner: () => ROLE === 'owner', work: () => ROLE !== 'viewer' };
+const can = { manage: () => ROLE === 'owner' || ROLE === 'manager', owner: () => ROLE === 'owner', work: () => ROLE !== 'viewer' && ROLE !== 'sc' && ROLE !== 'dept', office: () => ROLE !== 'sc' && ROLE !== 'dept', team: () => ROLE === 'owner' || ROLE === 'manager' || ROLE === 'sc' };
 
 // sites: [sn, name, dbMobile, dist, section, installed, dcr, inCL, ca, consent, ula, ulaStatus, otp, insp, group, problems, sharedMobile, inCandidates, …, 29 subdivision]
 // sv:    [at, gender, downloaded, holdReason, verdict, roof, structure, earthing m, DC m, AC m, meter, surveyor, reasons, consentPdf]
@@ -304,7 +313,9 @@ const LISTS = {
   V_ACT: { t: 'Needs action – install once fixed (meter, earth pits, shade, bill name)', f: s => fbox(s) === 'V_ACT', chips: [['', 'All'], ['meter', 'Meter absent / burnt / not reading'], ['pits', 'Earth pits short'], ['shade', 'Heavy shade']],
     c: { meter: s => /meter/.test(s.sv[12]), pits: s => /earth pits/.test(s.sv[12]), shade: s => /shade/.test(s.sv[12]) } },
   V_NE: { t: 'Not eligible – above 200 units or 3 phase', f: s => s.v === 'Not eligible', chips: [] },
-  V_NF: { t: 'Not feasible – thatched, tiled / sloped or weak roof, no space', f: s => s.v === 'Not feasible', chips: [] },
+  TEAMCHK: { t: 'To check – Not feasible / Consent No from subcontractor or department surveyors', f: s => !!s.sv && !!s.sv[18] && (s.v === 'Not feasible' || s.v === 'Consent No'),
+    chips: [['', 'All'], ['sc', 'Subcontractors'], ['dept', 'Department']], c: { sc: s => s.sv[18] === 'SC', dept: s => s.sv[18] === 'Dept' } },
+  V_NF: { t: 'Not feasible – mud, thatched, tiled / sloped or weak roof, no space', f: s => s.v === 'Not feasible', chips: [] },
   V_NO: { t: 'Consent No – refused', f: s => fbox(s) === 'V_NO', chips: [] },
   TODAY: { t: 'Surveyed today', f: s => s.sv && String(s.sv[0]).slice(0, 10) === istDay(0), chips: [] },
   RULED: { t: 'Ruled out – not eligible or not feasible', f: s => fbox(s) === 'RULED', chips: [['', 'All'], ['ne', 'Not eligible'], ['nf', 'Not feasible']], c: { ne: s => s.v === 'Not eligible', nf: s => s.v === 'Not feasible' } },
@@ -319,14 +330,14 @@ const LISTS = {
   BACK: { t: 'Went back a stage on the portal', f: s => !!s.back, chips: [] },
   PROB: { t: 'Data problems in the files', f: s => !!s.prob, chips: [] },
 };
-const PAGES = [['dash', '▦', 'Dashboard'], ['list', '☰', 'Lists'], ['survey', '📝', 'Survey'], ['sup', '👤', 'Supervisors'], ['tech', '🔧', 'Technical review', 'manage'], ['-'], ['files', '⬆', 'Daily files'], ['settings', '⚙', 'Settings', 'owner']];
+const PAGES = [['dash', '▦', 'Dashboard'], ['list', '☰', 'Lists'], ['survey', '📝', 'Survey', 'office'], ['sup', '👤', 'Supervisors'], ['tech', '🔧', 'Technical review', 'manage'], ['-', '', '', 'office'], ['files', '⬆', 'Daily files', 'office'], ['settings', '⚙', 'Settings', 'owner']];
 function nav() {
   $('nav').innerHTML = PAGES.filter(p => !p[3] || can[p[3]]()).map(p => p[0] === '-' ? '<div class="sep"></div>' :
     '<button data-page="' + p[0] + '" class="' + (PAGE === p[0] ? 'on' : '') + '"><span class="ic">' + p[1] + '</span>' + p[2] +
     (p[0] === 'survey' ? '<span class="n">' + Object.keys(D.sv || {}).length + '</span>' + ((D.bstat || {}).red ? '<span class="n red" title="batches needing action">' + D.bstat.red + '</span>' : '') : '') + '</button>').join('');
 }
 function render() {
-  if ((PAGE === 'settings' && !can.owner()) || ((PAGE === 'pay' || PAGE === 'tech') && !can.manage())) PAGE = 'dash';
+  if ((PAGE === 'settings' && !can.owner()) || ((PAGE === 'pay' || PAGE === 'tech') && !can.manage()) || (!can.office() && (PAGE === 'survey' || PAGE === 'files'))) PAGE = 'dash';
   if (PAGE === 'pay') PAGE = 'dash';                                   // Atmakur: no supervisor payments
   nav(); $('title').textContent = { dash: 'Dashboard', list: LIST ? LISTS[LIST].t : 'Lists', survey: 'Survey', sup: 'Supervisors', pay: 'Supervisor payments', tech: 'Technical review (PM)', files: 'Daily files', settings: 'Settings' }[PAGE];
   ({ dash, list: listPage, survey: surveyPage, sup: supPage, pay: payPage, tech: techPage, files: filesPage, settings: settingsPage })[PAGE]();
@@ -344,6 +355,37 @@ function counts(A) {
 }
 const istDay = k => new Date(Date.now() + 5.5 * 36e5 - k * 864e5).toISOString().slice(0, 10);
 // ---------------------------------------------------------------- management view: one goal bar + clickable badges (details folded away)
+// AE / DEE: view only – their sections' survey progress and their linesmen (11-12-2026)
+function deptDash() {
+  const A = scope(), c = counts(A), me = D.me || {}, secs = [...new Set(A.map(s => s.sec))].sort();
+  const lm = Object.keys(D.sv || {}).filter(sn => D.sv[sn][18] === 'Dept').length;
+  $('page').innerHTML = '<div class="box"><h2 style="margin:0 0 6px">' + esc(me.post ? me.post + ' – ' : '') + esc(me.name || '') + '</h2><div class="small muted">Rooftop solar survey (PMSG SC/ST) in your area: ' + esc(secs.join(', ') || '–') + '. Survey till ' + esc(D.fieldEnd || '') + '. Figures as of ' + esc(D.dataAt || '') + '. View only.</div></div>' +
+    '<div class="cards">' +
+      card('', c.field, '<b>Houses in the list</b>', 'SC/ST, below 200 units', 'p2') +
+      card('TODO', c.todo, '<b>Still to survey</b>', '', 'p2') +
+      card('GO', c.go, '<b>Can go ahead</b>', 'feasible with consent', 'p1') +
+      card('REVISIT', c.rv, '<b>Customer not available</b>', 'to be visited again', 'fu') +
+      card('', lm, '<b>Surveyed by linesmen</b>', 'department surveyors', 'p1') + '</div>' +
+    '<p class="small muted">Lists → house-wise status for your area. Supervisors → daily work of the linesmen surveying here.</p>';
+}
+// subcontractor's dashboard (11-12-2026): his sections, his team's share, nothing of the portal / department side
+function scDash() {
+  const A = scope(), c = counts(A), team = (D.me || {}).team || '', mineSv = Object.keys(D.sv || {}).filter(sn => (D.sv[sn][17] || '') === team);
+  const mv = {}; mineSv.forEach(sn => { const v = D.sv[sn][4]; mv[v] = (mv[v] || 0) + 1; });
+  const mGo = (mv['Feasible'] || 0) + (mv['Special structure'] || 0) + (mv['Needs action'] || 0);
+  const secs = [...new Set(A.map(s => s.sec))].sort();
+  $('page').innerHTML = '<div class="box"><h2 style="margin:0 0 6px">' + esc(team) + ' – your work</h2><div class="small muted">Your sections: ' + esc(secs.join(', ') || '–') + '. Survey till ' + esc(D.fieldEnd || '') + '. Figures as of ' + esc(D.dataAt || '') + '.</div></div>' +
+    '<h3 class="sec">Your team</h3><div class="cards">' +
+      card('', mineSv.length, '<b>Houses surveyed by your team</b>', 'all visits with a verdict', 'p1') +
+      card('', mGo, '<b>Can go ahead</b>', 'Feasible + Special structure + Needs action', 'p1') +
+      card('', mv['Consent No'] || 0, '<b>Consent No</b>', 'checked again by the office', 'bal') +
+      card('', mv['Not feasible'] || 0, '<b>Not feasible</b>', 'checked again by the office', 'fu') + '</div>' +
+    '<h3 class="sec">Your sections – all teams</h3><div class="cards">' +
+      card('TODO', c.todo, '<b>Still to survey</b>', 'of ' + N(c.field) + ' field houses', 'p2') +
+      card('REVISIT', c.rv, '<b>Customer not available</b>', 'visited – go again', 'fu') +
+      card('GO', c.go, '<b>Can go ahead</b>', 'by any team in your sections', 'p1') + '</div>' +
+    '<p class="small muted">Supervisors → your supervisors\' daily visits against the target of ' + N(D.dayTarget) + ', and the flags (rushed, same GPS, photo reused).</p>';
+}
 function goalView(A, c) {
   const T = D.goTarget || 4000, end = D.fieldEnd || '2026-12-12', today = istDay(0);
   const days = Math.max(0, Math.round((Date.parse(end) - Date.parse(today)) / 864e5) + 1), dm = d => d.slice(8, 10) + '-' + d.slice(5, 7);
@@ -382,15 +424,17 @@ function funnelView(A) {
       ' <small class="muted" style="font-size:14px;font-weight:400">' + (tot ? Math.round(pc(n[x[0]])) : 0) + '%</small></div><div class="s">' + (sub[x[0]] || x[2]) + '</div></button>').join('') + '</div>';
 }
 function dash() {
+  if (ROLE === 'sc') return scDash();
+  if (ROLE === 'dept') return deptDash();
   const A = scope(), c = counts(A), m = D.meta || {};
   $('page').innerHTML = goalView(A, c) + (can.manage() ? '<details class="det"><summary>Details – summary, deadline, material, distributions</summary>' : '<div hidden>') + brief(A, c) + deadlineBox(c) + quietBox() +
     '<h3 class="sec">What the survey found · ' + N(c.met) + ' houses met</h3><div class="cards">' +
       card('GO', c.go, '<b>Can go ahead</b>', 'Feasible + Special structure + Needs action', 'p1') +
       card('V_F', c['Feasible'], '<b>Feasible</b>', 'install as normal', 'p1') +
-      card('V_SP', c['Special structure'], '<b>Special structure</b>', 'sheet or mud roof', 'p3') +
+      card('V_SP', c['Special structure'], '<b>Special structure</b>', 'sheet roof', 'p3') +
       card('V_ACT', c['Needs action'], '<b>Needs action first</b>', 'meter, earth pits or shade', 'p2') +
       card('V_NE', c['Not eligible'], '<b>Not eligible</b>', 'above 200 units or 3 phase', 'fu') +
-      card('V_NF', c['Not feasible'], '<b>Not feasible</b>', 'thatched, tiled / sloped or weak roof, no space', 'fu') +
+      card('V_NF', c['Not feasible'], '<b>Not feasible</b>', 'mud, thatched, tiled / sloped or weak roof, no space', 'fu') +
       card('V_NO', c['Consent No'], '<b>Consent No</b>', 'customer refused', 'bal') + '</div>' +
     '<h3 class="sec">Field work</h3><div class="cards">' +
       card('TODO', c.todo, '<b>Still to survey</b>', 'of ' + N(c.field) + ' field houses', 'p2') +
@@ -496,12 +540,12 @@ function listRows() {
   return L.c && CHIP ? A.filter(L.c[CHIP]) : A;
 }
 const CHIP_LABEL = { READY: 'Installable now', RULED: 'Ruled out', SHEET: 'Sheet roofs – consent', TODO: 'To survey', REVISIT: 'Not available', GO: 'Can go ahead', V_F: 'Feasible', V_SP: 'Special structure', V_ACT: 'Needs action', V_NE: 'Not eligible', V_NF: 'Not feasible', V_NO: 'Consent No',
-  DONE: 'Already installed', ULA: 'ULA created', PRE: 'Consent taken earlier', CONSENT_ACC: 'Consent accepted – no ULA', CA_NV: 'CA not verified', REJ: 'Rejected by portal', MOB: 'Mobile shared', BACK: 'Went back', PROB: 'Data problems' };
-const CHIP_GROUPS = [['Field houses', ['TODO', 'REVISIT', 'V_NO', 'READY', 'V_ACT', 'RULED']], ['Other lists', ['SHEET']], ['Left out', ['DONE', 'ULA', 'PRE', 'CONSENT_ACC', 'CA_NV']], ['Attention', ['REJ', 'MOB', 'BACK', 'PROB']]];
+  DONE: 'Already installed', ULA: 'ULA created', PRE: 'Consent taken earlier', CONSENT_ACC: 'Consent accepted – no ULA', CA_NV: 'CA not verified', REJ: 'Rejected by portal', MOB: 'Mobile shared', BACK: 'Went back', PROB: 'Data problems', TEAMCHK: 'SC / Dept verdicts to check' };
+const CHIP_GROUPS = [['Field houses', ['TODO', 'REVISIT', 'V_NO', 'READY', 'V_ACT', 'RULED']], ['Other lists', ['SHEET']], ['Left out', ['DONE', 'ULA', 'PRE', 'CONSENT_ACC', 'CA_NV']], ['Attention', ['TEAMCHK', 'REJ', 'MOB', 'BACK', 'PROB']]];
 function listPage() {
   if (!LIST) LIST = 'TODO';
   const L = LISTS[LIST], R = listRows();
-  $('page').innerHTML = CHIP_GROUPS.map((g, gi) => '<div class="chips lc g' + gi + '"><span class="gl">' + g[0] + '</span>' +
+  $('page').innerHTML = CHIP_GROUPS.filter((g, gi) => can.office() || gi === 0).map((g, gi) => '<div class="chips lc g' + gi + '"><span class="gl">' + g[0] + '</span>' +
       g[1].map(k => '<button class="chip' + (k === LIST ? ' on' : '') + '" data-lst="' + k + '">' + esc(CHIP_LABEL[k]) + (gi === 0 ? ' <b>' + N(scope().filter(LISTS[k].f).length) + '</b>' : '') + '</button>').join('') +
       (gi === 0 ? '<span class="small muted">= ' + N(scope().filter(s => fbox(s)).length) + ' field houses</span>' : '') + '</div>').join('') +
     (L.chips.length ? '<div class="chips">' + L.chips.map(c => { const A0 = scope().filter(L.f), k = L.c && L.c[c[0]] ? A0.filter(L.c[c[0]]).length : A0.length;
@@ -637,7 +681,7 @@ function fieldLinkBox() {
 // ---------------------------------------------------------------- supervisors (Priority tab, 30 visits a day)
 let SUP = null, SUPN = '';
 async function supPage(reload) {
-  if (can.manage()) setTimeout(() => { if (SREG) drawSupReg(SREG); run('supAdmin', KEY).then(drawSupReg).catch(e => { const b = $('supReg'); if (b) b.innerHTML = '<div class="flag">' + esc(e.message || e) + '</div>'; }); }, 0);
+  if (can.team()) setTimeout(() => { if (SREG) drawSupReg(SREG); run('supAdmin', KEY).then(drawSupReg).catch(e => { const b = $('supReg'); if (b) b.innerHTML = '<div class="flag">' + esc(e.message || e) + '</div>'; }); }, 0);
   if (!SUP || reload) {
     loading('Loading supervisors…');
     try { const d = await once('sup', () => run('getSupervisors', KEY, 14)); SUP = JSON.parse(d); } catch (e) { if (PAGE === 'sup') $('page').innerHTML = '<div class="empty">' + esc(e.message || e) + ' <button class="btn" data-page="sup">Try again</button></div>'; return; }
@@ -647,7 +691,7 @@ async function supPage(reload) {
   const today = new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10), td = SUP.rows.filter(r => r.day === today);
   const flags = ROLE !== 'viewer';
   const remark = r => r.leave ? 'On leave' : [r.below ? 'Below ' + T : '', r.highNa ? 'Over half not available' : '', !flags ? '' : r.rushed ? r.rushed + ' rushed (<6 min)' : '', flags && r.gps ? r.gps + ' same GPS' : '', flags && r.photo ? r.photo + ' photo reused' : ''].filter(Boolean).join(' · ');
-  $('page').innerHTML = fieldLinkBox() + (can.manage() ? '<div class="box"><h3>Registered supervisors <span class="small muted">– they pick their name on the phone and type this PIN. Give each one their own PIN only.</span></h3><div id="supReg"><div class="loading">Loading…</div></div></div>' : '') + '<div class="note">Target <b>' + T + ' full visits a day</b> per supervisor – a "customer not available" or "consent No" visit counts (with GPS and photo). Under ' + T + ' gets a remark unless the Manager marks leave.' +
+  $('page').innerHTML = fieldLinkBox() + (can.team() ? '<div class="box"><h3>Registered supervisors <span class="small muted">– they pick their name on the phone and type this PIN. Give each one their own PIN only.</span></h3><div id="supReg"><div class="loading">Loading…</div></div></div>' : '') + '<div class="note">Target <b>' + T + ' full visits a day</b> per supervisor – a "customer not available" or "consent No" visit counts (with GPS and photo). Under ' + T + ' gets a remark unless the Manager marks leave.' +
     (flags ? ' Flags: <b>rushed</b> = a full survey less than 6 minutes after the previous visit · <b>same GPS</b> = same spot as another visit that day · <b>photo reused</b> = same photo used for another house.' : '') + '</div>' +
     '<div class="cards">' + '<div class="card"><div class="v">' + td.length + '</div><div class="l">Supervisors working today</div></div>' +
       '<div class="card"><div class="v">' + td.reduce((a, r) => a + r.visits, 0) + '</div><div class="l">Visits today</div></div>' +
@@ -671,14 +715,60 @@ function waOpen(msg, mob) {
   location.href = 'whatsapp://send?' + q;
   setTimeout(() => { window.removeEventListener('blur', gone); if (!left && !document.hidden) { const w = window.open('https://web.whatsapp.com/send?' + q, 'sv_whatsapp'); if (w) w.focus(); } }, 2000);
 }
+let AREA = null, AREA_WHO = null;   // work areas: {tree, teams} from the server; who is being edited
+const KIND_TXT = { '': 'Kasu staff', SC: 'Subcontractor', Dept: 'Department' };
+const areaTxt = a => !a ? '' : [].concat((a.secs || []).map(x => x + ' (section)'), (a.dists || [])).join(', ');
+function areaFor(u) { if (u.area) return { t: areaTxt(u.area), own: true }; const t = AREA && u.sc ? (AREA.teams.find(x => x.team === u.sc) || {}).area : null; return t ? { t: areaTxt(t), own: false } : { t: '', own: false }; }
 function drawSupReg(L) {
   SREG = L; const b = $('supReg'); if (!b) return;
-  b.innerHTML = '<div class="tw" style="margin-bottom:10px"><table><thead><tr><th>Name</th><th>Mobile</th><th>Subcontractor</th><th>PIN</th><th>Status</th><th></th></tr></thead><tbody>' +
-    L.map(u => '<tr' + (u.on ? '' : ' class="leave"') + '><td><b>' + esc(u.name) + '</b></td><td class="mono">' + esc(u.mob) + '</td><td>' + esc(u.sc) + '</td><td class="mono" style="font-size:16px"><b>' + esc(u.pin) + '</b></td><td>' + (u.on ? 'Active' : 'Stopped') +
-      '</td><td>' + (u.on ? '<button class="btn pri" data-supwa="' + esc(u.id) + '" title="Send the link and PIN to this supervisor">WhatsApp</button> ' : '') + '<button class="btn" data-supact="pin|' + esc(u.id) + '">New PIN</button> <button class="btn" data-supact="' + (u.on ? 'off' : 'on') + '|' + esc(u.id) + '">' + (u.on ? 'Stop' : 'Restart') + '</button></td></tr>').join('') +
-    (L.length ? '' : '<tr><td colspan="6" class="muted">No supervisor yet – add them below. The phone app works only for registered supervisors.</td></tr>') + '</tbody></table></div>' +
-    '<div class="toolbar"><input id="sName" placeholder="Supervisor name" style="width:200px;padding:7px 9px;border:1px solid var(--line);border-radius:8px"><input id="sMob" placeholder="Mobile" style="width:130px;padding:7px 9px;border:1px solid var(--line);border-radius:8px">' +
-    '<input id="sSc" placeholder="Subcontractor (optional)" style="width:200px;padding:7px 9px;border:1px solid var(--line);border-radius:8px"><button class="btn pri" id="supAdd">Add supervisor</button></div>';
+  const inp = 'padding:7px 9px;border:1px solid var(--line);border-radius:8px', mgr = can.manage();
+  const teams = AREA ? AREA.teams : [];
+  b.innerHTML = '<div class="tw" style="margin-bottom:10px"><table><thead><tr><th>Name</th><th>Mobile</th>' + (mgr ? '<th>Team</th>' : '') + '<th>Work area</th><th>PIN</th><th>Status</th><th></th></tr></thead><tbody>' +
+    L.map(u => { const ar = areaFor(u); return '<tr' + (u.on ? '' : ' class="leave"') + '><td><b>' + esc(u.name) + '</b></td><td class="mono">' + esc(u.mob) + '</td>' + (mgr ? '<td>' + esc(KIND_TXT[u.kind || ''] || '') + (u.sc ? '<br><span class="small">' + esc(u.sc) + '</span>' : '') + '</td>' : '') +
+      '<td class="small">' + (ar.t ? esc(ar.t) + (ar.own ? '' : ' <span class="muted">(team)</span>') : (u.kind ? '<span class="flag" style="display:inline-block;padding:2px 6px">not set – sees everything</span>' : '<span class="muted">everywhere</span>')) + '</td>' +
+      '<td class="mono" style="font-size:16px"><b>' + esc(u.pin) + '</b></td><td>' + (u.on ? 'Active' : 'Stopped') +
+      '</td><td>' + (u.on ? '<button class="btn pri" data-supwa="' + esc(u.id) + '" title="Send the link and PIN to this supervisor">WhatsApp</button> ' : '') + (mgr ? '<button class="btn" data-area="id|' + esc(u.id) + '">Area</button> ' : '') + '<button class="btn" data-supact="pin|' + esc(u.id) + '">New PIN</button> <button class="btn" data-supact="' + (u.on ? 'off' : 'on') + '|' + esc(u.id) + '">' + (u.on ? 'Stop' : 'Restart') + '</button></td></tr>'; }).join('') +
+    (L.length ? '' : '<tr><td colspan="7" class="muted">No supervisor yet – add them below. The phone app works only for registered supervisors.</td></tr>') + '</tbody></table></div>' +
+    '<div class="toolbar"><input id="sName" placeholder="Name" style="width:190px;' + inp + '"><input id="sMob" placeholder="Mobile" style="width:120px;' + inp + '">' +
+    (mgr ? '<select id="sSc" style="' + inp + ';min-width:220px"><option value="">Kasu staff (no team)</option>' + teams.map(t => '<option value="' + esc(t.team) + '" data-k="' + esc(t.kind) + '">' + esc(t.team) + ' (' + esc(KIND_TXT[t.kind] || '') + ')</option>').join('') + '</select>' : '') +
+    '<button class="btn pri" id="supAdd">Add</button></div>' +
+    (mgr ? '<p class="small muted" style="margin:6px 0 14px">Kasu staff survey everywhere. A subcontractor\'s or department\'s surveyor follows his team\'s area. A linesman: set his own distribution(s) with <b>Area</b> on his row – it overrides the team\'s. Create a team below before adding its surveyors.</p>' +
+      '<h3 style="margin:16px 0 6px">Teams – subcontractors and department</h3><div id="teamAreas">' + teamAreasHtml() + '</div>' +
+      '<div class="toolbar" style="margin-top:8px"><input id="tName" placeholder="New team name" style="width:200px;' + inp + '"><select id="tKind" style="' + inp + '"><option value="SC">Subcontractor</option><option value="Dept">Department</option></select><input id="tMob" placeholder="Contact mobile" style="width:130px;' + inp + '"><button class="btn" id="teamAdd">Create team</button></div>' +
+      '<h3 style="margin:18px 0 6px">Logins by mobile + PIN – subcontractor owners and AE / DEE</h3><div id="pinBox"><div class="muted small">Loading…</div></div><div id="areaBox"></div>'
+      : '<p class="small muted" style="margin:6px 0 14px">Your supervisors survey only your sections' + (AREA && teams[0] && teams[0].area ? ': <b>' + esc(areaTxt(teams[0].area)) + '</b>' : '') + '. The PM can stop any supervisor. Give each one his own PIN only.</p>');
+  if (!AREA) run('areaGet', KEY).then(r => { AREA = r; drawSupReg(SREG); }).catch(() => {});
+  if (mgr && $('pinBox')) { if (PINS) drawPins(PINS); run('pinUsers', KEY).then(drawPins).catch(e => { $('pinBox').innerHTML = '<div class="flag">' + esc(e.message || e) + '</div>'; }); }
+}
+let PINS = null;
+function drawPins(L) {
+  PINS = L; const b = $('pinBox'); if (!b) return;
+  const inp = 'padding:7px 9px;border:1px solid var(--line);border-radius:8px', scT = (AREA ? AREA.teams : []).filter(t => t.kind === 'SC');
+  b.innerHTML = '<div class="tw" style="margin-bottom:8px"><table><thead><tr><th>Name</th><th>Mobile</th><th>Login for</th><th>Sees</th><th>PIN</th><th>Status</th><th></th></tr></thead><tbody>' +
+    L.map(u => '<tr' + (u.on ? '' : ' class="leave"') + '><td><b>' + esc(u.name) + '</b></td><td class="mono">' + esc(u.mob) + '</td><td>' + (u.role === 'sc' ? 'Subcontractor owner – ' + esc(u.team) : esc(u.post || 'Department') + ' (view only)') + '</td>' +
+      '<td class="small">' + (u.role === 'sc' ? 'his team\'s sections and supervisors' : esc(areaTxt(u.area))) + '</td><td class="mono" style="font-size:16px"><b>' + esc(u.pin) + '</b></td><td>' + (u.on ? 'Active' : 'Stopped') + '</td><td>' +
+      (u.on ? '<button class="btn pri" data-pinwa="' + esc(u.id) + '">WhatsApp</button> ' : '') + (u.role === 'dept' ? '<button class="btn" data-pinarea="' + esc(u.id) + '">Area</button> ' : '') +
+      '<button class="btn" data-pinact="pin|' + esc(u.id) + '">New PIN</button> <button class="btn" data-pinact="' + (u.on ? 'off' : 'on') + '|' + esc(u.id) + '">' + (u.on ? 'Stop' : 'Restart') + '</button></td></tr>').join('') +
+    (L.length ? '' : '<tr><td colspan="7" class="muted">None yet.</td></tr>') + '</tbody></table></div>' +
+    '<div class="toolbar"><input id="pName" placeholder="Name" style="width:180px;' + inp + '"><input id="pMob" placeholder="Mobile" style="width:120px;' + inp + '">' +
+    '<select id="pType" style="' + inp + '"><option value="sc">Subcontractor owner</option><option value="AE">AE (view only)</option><option value="DEE">DEE (view only)</option><option value="EE">EE (view only)</option></select>' +
+    '<select id="pTeam" style="' + inp + '"><option value="">– subcontractor –</option>' + scT.map(t => '<option>' + esc(t.team) + '</option>').join('') + '</select>' +
+    '<button class="btn pri" id="pinAdd">Add</button></div><p class="small muted">A subcontractor owner sees his team only and can add or stop his supervisors. An AE / DEE / EE sees the survey in the sections you tick – nothing can be changed or downloaded. Press WhatsApp to send each one the link and his PIN.</p>';
+}
+function teamAreasHtml() {
+  if (!AREA) return '<div class="muted small">Loading…</div>';
+  if (!AREA.teams.length) return '<div class="muted small">No subcontractor or department team yet – create one below.</div>';
+  return '<div class="tw"><table><thead><tr><th>Team</th><th>Type</th><th>Contact</th><th>Supervisors</th><th>Work area</th><th></th></tr></thead><tbody>' + AREA.teams.map(t => '<tr><td><b>' + esc(t.team) + '</b></td><td>' + esc(KIND_TXT[t.kind] || '') + '</td><td class="mono">' + esc(t.mob || '') + '</td><td>' + (t.sups || 0) + '</td><td class="small">' + (t.area ? esc(areaTxt(t.area)) : '<span class="flag" style="display:inline-block;padding:2px 6px">not set – sees everything</span>') + '</td><td><button class="btn" data-area="team|' + esc(t.team) + '">Set area</button></td></tr>').join('') + '</tbody></table></div>';
+}
+function drawAreaBox(who, cur) {
+  AREA_WHO = who; cur = cur || { secs: [], dists: [] };
+  const name = who.team ? 'team ' + who.team : who.pin ? (who.pin.post + ' ' + who.pin.name) : (SREG.find(u => u.id === who.id) || {}).name;
+  $('areaBox').innerHTML = '<div class="card" style="margin-top:14px;padding:14px;border:2px solid var(--acc,#1e3a8a)"><h3 style="margin:0 0 4px">Work area – ' + esc(name) + '</h3>' +
+    '<div class="small muted" style="margin-bottom:10px">Tick a whole section, or single distributions. ' + (who.pin ? 'The officer sees only what is ticked.' : 'Nothing ticked = ' + (who.team ? 'the team sees everything.' : 'he follows his team\'s area (or everything).')) + '</div>' +
+    AREA.tree.map(t => '<div style="margin:8px 0;padding:8px 10px;border:1px solid var(--line);border-radius:8px"><label style="font-weight:600"><input type="checkbox" data-asec="' + esc(t.sec) + '"' + ((cur.secs || []).indexOf(t.sec) >= 0 ? ' checked' : '') + '> ' + esc(t.sec) + ' <span class="muted small">(' + N(t.n) + ' houses – whole section)</span></label>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:4px 14px;margin:6px 0 0 22px">' + t.dists.map(d => '<label class="small"><input type="checkbox" data-adist="' + esc(d[0]) + '"' + ((cur.dists || []).indexOf(d[0]) >= 0 ? ' checked' : '') + '> ' + esc(d[0]) + ' <span class="muted">' + N(d[1]) + '</span></label>').join('') + '</div></div>').join('') +
+    '<div class="toolbar" style="margin-top:10px"><button class="btn pri" id="areaSave">Save area</button><button class="btn" id="areaCancel">Cancel</button></div></div>';
+  $('areaBox').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 // ---------------------------------------------------------------- payments to supervisors (Manager / owner only)
 let PAY = null;
@@ -802,7 +892,7 @@ function settingsPage() {
     '<div class="box"><h3>Darken consent forms saved earlier</h3><p class="small muted">Forms saved before 26-11-2026 can be faint. This makes the ink dark and the paper white, the same as new scans. ' +
     'Each original is kept in the Drive folder <b>Consent forms – before contrast</b>. Keep this page open while it runs; you can stop and continue later.</p>' +
     '<button class="btn pri" id="cfDark">Darken saved consent forms</button> <button class="btn" id="cfStop" hidden>Stop</button><div id="cfProg" class="small" style="margin-top:8px"></div></div>';
-  run('listMailUsers', KEY).then(drawUsers).catch(e => { $('usersBox').innerHTML = '<div class="flag">' + esc(e.message || e) + '</div>'; });
+  run('areaGet', KEY).then(r => { AREA = r; }).catch(() => {}).then(() => run('listMailUsers', KEY)).then(drawUsers).catch(e => { $('usersBox').innerHTML = '<div class="flag">' + esc(e.message || e) + '</div>'; });
 }
 /** Darker ink, white paper (like Adobe Scan "document"): grey values → paper level (60th percentile) is white, the darkest 0.5 % is black,
  *  mid-greys pulled down with a curve so faint print and light pen become dark. a = RGBA bytes; works in place. */
@@ -837,11 +927,12 @@ async function cfDarkAll() {
 }
 function drawUsers(list) {
   $('usersBox').innerHTML = '<div class="tw" style="margin-bottom:10px"><table><thead><tr><th>Email</th><th>Name</th><th>Role</th><th>Devices logged in</th><th></th></tr></thead><tbody>' +
-    list.map(u => '<tr><td>' + esc(u.email) + '</td><td>' + esc(u.name) + '</td><td>' + esc(ROLE_T[u.role] || u.role) + '</td><td>' + u.devices +
+    list.map(u => '<tr><td>' + esc(u.email) + '</td><td>' + esc(u.name) + '</td><td>' + esc(ROLE_T[u.role] || u.role) + (u.team ? ' – ' + esc(u.team) : '') + '</td><td>' + u.devices +
       '</td><td><button class="btn" data-deluser="' + esc(u.email) + '">Remove</button></td></tr>').join('') + '</tbody></table></div>' +
     '<div class="toolbar"><input id="uEmail" type="email" placeholder="Email" style="width:220px;padding:7px 9px;border:1px solid var(--line);border-radius:8px"><input id="uName" placeholder="Name" style="width:160px;padding:7px 9px;border:1px solid var(--line);border-radius:8px">' +
-    '<select id="uRole"><option value="manager">Manager</option><option value="mis">MIS</option><option value="viewer">Viewer (management)</option><option value="owner">Administrator</option></select><button class="btn pri" id="uAdd">Add / update</button></div>' +
-    '<p class="small muted">Manager: everything except Settings, uploads the daily files. MIS: dashboard, lists, survey downloads. Viewer: looks at everything, downloads nothing. Removing a user logs out all their devices at once.</p>';
+    '<select id="uRole"><option value="manager">Manager</option><option value="mis">MIS</option><option value="viewer">Viewer (management)</option><option value="owner">Administrator</option><option value="sc">Subcontractor (his team only)</option></select>' +
+    '<select id="uTeam" style="padding:7px 9px;border:1px solid var(--line);border-radius:8px"><option value="">– subcontractor –</option>' + ((AREA && AREA.teams) || []).filter(t => t.kind === 'SC').map(t => '<option>' + esc(t.team) + '</option>').join('') + '</select><button class="btn pri" id="uAdd">Add / update</button></div>' +
+    '<p class="small muted">Manager: everything except Settings, uploads the daily files. MIS: dashboard, lists, survey downloads. Viewer: looks at everything, downloads nothing. Subcontractor: logs in with his email, sees only his sections and his own supervisors, adds and stops his supervisors. Removing a user logs out all their devices at once.</p>';
 }
 
 // ---------------------------------------------------------------- events
@@ -880,23 +971,43 @@ document.addEventListener('click', async e => {
   if (t.id === 'supReload') return supPage(true);
   if (t.id === 'payReload') return payPage(true);
   if (t.id === 'payXls') { t.disabled = true; try { saveB64(await run('paymentsExcel', KEY)); } catch (er) { toast(er.message || er, 6000); } t.disabled = false; return; }
-  if (t.id === 'supAdd') { try { drawSupReg(await run('supSave', KEY, '', $('sName').value, $('sMob').value, $('sSc').value, true)); toast('Added – give the supervisor the PIN shown.'); } catch (er) { toast(er.message || er, 6000); } return; }
+  if (t.id === 'supAdd') { try { const mg = can.manage(), tsel = mg ? $('sSc').selectedOptions[0] : null, kd = mg ? ($('sSc').value ? (tsel.dataset.k || 'SC') : '') : 'SC';
+      const L2 = await run('supSave', KEY, '', $('sName').value, $('sMob').value, mg ? $('sSc').value : '', true, kd); AREA = null; drawSupReg(L2); toast('Added – give the supervisor the PIN shown. Set the work area if he is a subcontractor or linesman.', 6000); } catch (er) { toast(er.message || er, 6000); } return; }
+  if (t.dataset.area) { const [k, v] = t.dataset.area.split('|'); if (!AREA) { toast('Loading the sections – try again in a moment.'); return; }
+    const cur = k === 'team' ? (AREA.teams.find(x => x.team === v) || {}).area : ((SREG || []).find(x => x.id === v) || {}).area; drawAreaBox(k === 'team' ? { team: v } : { id: v }, cur); return; }
+  if (t.id === 'areaCancel') { $('areaBox').innerHTML = ''; return; }
+  if (t.id === 'pinAdd') { const ty = $('pType').value;
+    if (ty === 'sc') { t.disabled = true; try { drawPins(await run('pinUserSave', KEY, '', $('pName').value, $('pMob').value, 'sc', $('pTeam').value, '', null, true)); toast('Added – press WhatsApp to send him the link and PIN.', 5000); } catch (er) { toast(er.message || er, 6000); } t.disabled = false; return; }
+    if (!AREA) { toast('Loading the sections – try again in a moment.'); return; }
+    drawAreaBox({ pin: { id: '', name: $('pName').value, mob: $('pMob').value, post: ty } }, null); return; }
+  if (t.dataset.pinarea) { const u = (PINS || []).find(x => x.id === t.dataset.pinarea); if (u && AREA) drawAreaBox({ pin: { id: u.id, name: u.name, mob: u.mob, post: u.post } }, u.area); return; }
+  if (t.dataset.pinact) { const [a, id] = t.dataset.pinact.split('|'), u = (PINS || []).find(x => x.id === id); if (!u) return;
+    try { drawPins(a === 'pin' ? await run('pinUserNewPin', KEY, id) : await run('pinUserSave', KEY, id, u.name, u.mob, u.role, u.team, u.post, u.area, a === 'on')); toast(a === 'pin' ? 'New PIN – the old one stops working at once.' : 'Saved'); } catch (er) { toast(er.message || er, 6000); } return; }
+  if (t.dataset.pinwa) { const u = (PINS || []).find(x => x.id === t.dataset.pinwa); if (!u) return;
+    waOpen('Atmakur survey / ఆత్మకూరు సర్వే – ' + (u.role === 'sc' ? 'your team' : 'office view') + '\n' + location.origin + '/atmakur-office?m=' + u.mob + '\nPIN: ' + u.pin + '\nKeep the PIN to yourself. / PIN ఎవరికీ చెప్పవద్దు.', u.mob); return; }
+  if (t.id === 'teamAdd') { t.disabled = true; try { AREA = await run('teamSave', KEY, $('tName').value, $('tKind').value, $('tMob').value); drawSupReg(SREG); toast('Team created – now press Set area for it.', 5000); } catch (er) { toast(er.message || er, 6000); t.disabled = false; } return; }
+  if (t.id === 'areaSave') { const secs = [...document.querySelectorAll('#areaBox [data-asec]:checked')].map(x => x.dataset.asec), dists = [...document.querySelectorAll('#areaBox [data-adist]:checked')].map(x => x.dataset.adist);
+    if (AREA_WHO.pin) { const w = AREA_WHO.pin; t.disabled = true; try { drawPins(await run('pinUserSave', KEY, w.id, w.name, w.mob, 'dept', '', w.post, { secs, dists }, true)); $('areaBox').innerHTML = ''; toast('Saved – press WhatsApp to send the link and PIN.', 5000); } catch (er) { toast(er.message || er, 6000); t.disabled = false; } return; }
+    t.disabled = true; try { AREA = await run('areaSave', KEY, AREA_WHO, { secs, dists }); const L2 = await run('supAdmin', KEY); drawSupReg(L2); toast('Work area saved. The phones pick it up at the next refresh.', 5000); } catch (er) { toast(er.message || er, 6000); t.disabled = false; } return; }
   if (t.dataset.supact) { const [a, id] = t.dataset.supact.split('|'), u = (SREG || []).find(x => x.id === id); t.disabled = true;
-    try { drawSupReg(a === 'pin' ? await run('supNewPin', KEY, id) : await run('supSave', KEY, id, u.name, u.mob, u.sc, a === 'on')); } catch (er) { toast(er.message || er, 6000); t.disabled = false; } return; }
+    try { drawSupReg(a === 'pin' ? await run('supNewPin', KEY, id) : await run('supSave', KEY, id, u.name, u.mob, u.sc, a === 'on', u.kind || '')); } catch (er) { toast(er.message || er, 6000); t.disabled = false; } return; }
   if (t.dataset.dec !== undefined && t.dataset.dec) { const [id, dec] = t.dataset.dec.split('|'); t.disabled = true; try { await run('setDecision', KEY, id, dec); PAY = null; toast(dec ? dec + '.' : 'Decision cleared.'); surveyPage(true); } catch (er) { toast(er.message || er, 6000); t.disabled = false; } return; }
   if (t.id === 'flWa') { waOpen('Atmakur survey – open this link on your phone in Chrome, pick your name, type your PIN and start:\n' + FIELD_LINK); return; }
   if (t.dataset.supwa) { const u = (SREG || []).find(x => x.id === t.dataset.supwa); if (!u) return;
-    waOpen('Atmakur survey / యెమ్మిగనూరు సర్వే\n\nName / పేరు: ' + u.name + '\nPIN: ' + u.pin + '\n\nOpen this link on your phone in Chrome, pick your name and type the PIN:\n' + FIELD_LINK + '\n\nKeep the PIN to yourself. / PIN ఎవరికీ చెప్పవద్దు.', u.mob); return; }
+    waOpen('Atmakur survey / ఆత్మకూరు సర్వే\n\nName / పేరు: ' + u.name + '\nPIN: ' + u.pin + '\n\nOpen this link on your phone in Chrome, pick your name and type the PIN:\n' + FIELD_LINK + '\n\nKeep the PIN to yourself. / PIN ఎవరికీ చెప్పవద్దు.', u.mob); return; }
   if (t.id === 'flCopy') { try { await navigator.clipboard.writeText(FIELD_LINK); toast('Link copied – paste it in WhatsApp.'); } catch (er) { prompt('Copy this link:', FIELD_LINK); } return; }
   if (t.id === 'repPdf') { t.disabled = true; const x = t.textContent; t.textContent = 'Preparing PDF…'; try { saveB64(await run('surveyReportPdf', KEY)); } catch (er) { toast(er.message || er, 6000); } t.disabled = false; t.textContent = x; return; }
   if (t.id === 'supXls') { t.disabled = true; try { saveB64(await run('supervisorReport', KEY, 31)); } catch (er) { toast(er.message || er, 6000); } t.disabled = false; return; }
   if (t.dataset.leave) { const p = t.dataset.leave.split('|'); t.disabled = true; try { SUP = JSON.parse(await run('setLeave', KEY, p[0], p[1], p[2] === '1')); supPage(); } catch (er) { toast(er.message || er); t.disabled = false; } return; }
   if (t.dataset.svpdf) { t.disabled = true; try { saveB64(await run('getSurveyFile', KEY, t.dataset.svpdf)); } catch (er) { toast(er.message || er); } t.disabled = false; return; }
   if (t.classList.contains('ph') && t.dataset.photo) { bigPhoto(t.dataset.photo); return; }
-  if (t.id === 'uAdd') { try { drawUsers(await run('saveMailUser', KEY, $('uEmail').value, $('uName').value, $('uRole').value)); toast('Saved'); } catch (er) { toast(er.message || er, 5000); } return; }
+  if (t.id === 'uAdd') { try { drawUsers(await run('saveMailUser', KEY, $('uEmail').value, $('uName').value, $('uRole').value, $('uTeam').value)); toast('Saved'); } catch (er) { toast(er.message || er, 5000); } return; }
   if (t.dataset.deluser) { if (!confirm('Remove ' + t.dataset.deluser + '? All their devices are logged out.')) return; try { drawUsers(await run('removeMailUser', KEY, t.dataset.deluser)); } catch (er) { toast(er.message || er); } return; }
   if (t.id === 'lSend') return loginSend();
   if (t.id === 'lVerify') return loginVerify();
+  if (t.id === 'lPinGo') return pinLogin();
+  if (t.id === 'lToPin') { e.preventDefault(); $('lStep1').style.display = 'none'; $('lPinBox').style.display = ''; $('lMob').focus(); return; }
+  if (t.id === 'lToMail') { e.preventDefault(); $('lPinBox').style.display = 'none'; $('lStep1').style.display = ''; $('lEmail').focus(); return; }
   if (t.id === 'lBack') return showLogin();
 });
 $('zoom').onclick = () => $('zoom').classList.remove('open');
@@ -930,9 +1041,17 @@ document.addEventListener('submit', async e => {
 let qT = null; $('q').addEventListener('input', () => { clearTimeout(qT); qT = setTimeout(render, 250); });
 $('lEmail').addEventListener('keydown', e => { if (e.key === 'Enter') loginSend(); });
 $('lCode').addEventListener('keydown', e => { if (e.key === 'Enter') loginVerify(); });
+$('lPin').addEventListener('keydown', e => { if (e.key === 'Enter') pinLogin(); });
 
 // ---------------------------------------------------------------- login & load
-function showLogin(msg) { $('login').style.display = 'flex'; $('lErr').textContent = msg || ''; $('lStep1').style.display = ''; $('lStep2').style.display = 'none'; setTimeout(() => $('lEmail').focus(), 50); }
+function showLogin(msg) { $('login').style.display = 'flex'; $('lErr').textContent = msg || ''; $('lStep2').style.display = 'none';
+  const m = (new URLSearchParams(location.search).get('m') || '').replace(/\D/g, '');
+  if (m) { $('lStep1').style.display = 'none'; $('lPinBox').style.display = ''; $('lMob').value = m; setTimeout(() => $('lPin').focus(), 50); }
+  else { $('lStep1').style.display = ''; $('lPinBox').style.display = 'none'; setTimeout(() => $('lEmail').focus(), 50); } }
+async function pinLogin() {
+  $('lErr').textContent = ''; $('lPinGo').disabled = true;
+  try { KEY = await run('pinLogin', $('lMob').value, $('lPin').value); tokStore.set(KEY); $('login').style.display = 'none'; await load(); }
+  catch (e) { $('lErr').textContent = e.message || String(e); } finally { $('lPinGo').disabled = false; } }
 async function loginSend() {
   $('lErr').textContent = ''; $('lSend').disabled = true;
   try { $('lMsg').textContent = await run('loginStart', $('lEmail').value.trim()); $('lStep1').style.display = 'none'; $('lStep2').style.display = ''; $('lCode').value = ''; $('lCode').focus(); }
