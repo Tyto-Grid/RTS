@@ -124,7 +124,7 @@ select{width:100%;font:inherit;color:inherit;background:var(--card);border:1px s
 <div class="wrap hidden" id="pHouses">
   <div class="top"><button class="back" id="hBack">‹ Villages</button><h1 id="hTitle"></h1></div>
   <div class="sub" id="hSub"></div>
-  <div style="display:flex;gap:8px;margin:8px 0"><button id="listPdf" class="secondary" style="flex:1;padding:10px">List for the linesman (PDF)</button><button id="listXls" class="secondary" style="padding:10px 14px">Excel</button></div>
+  <div style="display:flex;gap:8px;margin:8px 0"><button id="listPdf" class="secondary" style="flex:1;padding:10px">Download house list (PDF)</button><button id="listXls" class="secondary" style="padding:10px 14px">Excel</button></div>
   <input id="hq" class="mono" inputmode="search" placeholder="Last digits or name / చివరి అంకెలు లేదా పేరు" autocomplete="off">
   <button id="nearBtn" class="secondary hidden" style="width:100%;margin:8px 0 2px;padding:10px">📍 Nearest first</button>
   <div id="nearMsg" class="sub"></div>
@@ -461,35 +461,27 @@ function drawHouses() {
   $('hList').innerHTML = L.length ? html : '<div class="msg m-info">No house matches.</div>';
 }
 
-// ---------------------------------------------------------------- list for the linesman (13-12-2026): houses still to survey first
-function listRows() {
-  const st = h => h[4] ? (h[12] || 'Surveyed') : h[6] ? 'Revisit (not met ' + h[6] + 'x)' : 'To survey';
-  const rank = h => h[4] ? 2 : h[6] ? 1 : 0;
-  return HOUSES.slice().sort((a, b) => rank(a) - rank(b) || String(a[1] || '').localeCompare(String(b[1] || ''))).map((h, i) => [i + 1, h[0], h[1] || '', h[2] || '', st(h), rank(h)]);
-}
+// ---------------------------------------------------------------- house list of a village for the linesman (13-12-2026): service number, name, phone
+function listRows() { return HOUSES.slice().sort((a, b) => String(a[1] || '').localeCompare(String(b[1] || ''))).map((h, i) => [i + 1, h[0], h[1] || '', h[2] || '']); }
 function listTitle() { return RVMODE ? 'Revisits' : CUR; }
-function issued() { const d = new Date(); return 'Issued to ' + (AUTH && AUTH.name || '') + ' on ' + d.toLocaleDateString('en-GB') + ' ' + d.toTimeString().slice(0, 5) + '. For the survey only – please do not forward.'; }
 function listPdf() {
-  const R = listRows(), todo = R.filter(r => r[5] < 2).length, t = listTitle();
-  const sec = (DISTS.find(d => d.d === CUR) || {}).sec || '';
-  const html = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=820"><title>' + esc(t) + ' houses</title><style>' +
-    'body{font:12px/1.35 Arial,sans-serif;margin:14mm 10mm;color:#111}h1{font-size:18px;margin:0}p{margin:4px 0 10px}table{width:100%;border-collapse:collapse}' +
-    'th{background:#262C30;color:#fff;text-align:left;padding:5px;font-size:11px}td{border:1px solid #bbb;padding:5px;vertical-align:top}td.m{font-family:monospace}tr.g td{color:#999}' +
-    'td.w{width:28%}thead{display:table-header-group}tr{page-break-inside:avoid}.f{font-size:10px;color:#555;margin-top:8px}@page{size:A4;margin:12mm}' +
-    '.bar{position:sticky;top:0;background:#FFF1CC;padding:8px;margin:-6px 0 10px;font-size:13px}@media print{.bar{display:none}}</style></head><body>' +
+  const R = listRows(), t = listTitle(), sec = (DISTS.find(d => d.d === CUR) || {}).sec || '';
+  const html = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=700"><title>' + esc(t) + ' houses</title><style>' +
+    'body{font:13px/1.35 Arial,sans-serif;margin:12mm 10mm;color:#111}h1{font-size:18px;margin:0}p{margin:4px 0 10px}table{width:100%;border-collapse:collapse}' +
+    'th{background:#262C30;color:#fff;text-align:left;padding:5px}td{border:1px solid #bbb;padding:5px}td.m{font-family:monospace}thead{display:table-header-group}tr{page-break-inside:avoid}' +
+    '@page{size:A4;margin:12mm}.bar{background:#FFF1CC;padding:8px;margin:-6px 0 10px}@media print{.bar{display:none}}</style></head><body>' +
     '<div class="bar">To save: Share or ⋮ menu → Print → Save as PDF.</div>' +
-    '<h1>' + esc(t) + '</h1><p>' + esc(sec) + ' · ' + R.length + ' houses, <b>' + todo + ' still to survey</b> (listed first). Write in the last column where the house is.</p>' +
-    '<table><thead><tr><th>#</th><th>Service number</th><th>Name</th><th>Mobile</th><th>Status</th><th>Located / remarks</th></tr></thead><tbody>' +
-    R.map(r => '<tr' + (r[5] === 2 ? ' class="g"' : '') + '><td>' + r[0] + '</td><td class="m">' + esc(r[1]) + '</td><td>' + esc(r[2]) + '</td><td class="m">' + esc(r[3]) + '</td><td>' + esc(r[4]) + '</td><td class="w"></td></tr>').join('') +
-    '</tbody></table><div class="f">' + esc(issued()) + '</div><script>setTimeout(function(){window.print()},600)<\/script></body></html>';
+    '<h1>' + esc(t) + '</h1><p>' + (sec ? esc(sec) + ' · ' : '') + R.length + ' houses · ' + new Date().toLocaleDateString('en-GB') + '</p>' +
+    '<table><thead><tr><th>#</th><th>Service number</th><th>Name</th><th>Phone</th></tr></thead><tbody>' +
+    R.map(r => '<tr><td>' + r[0] + '</td><td class="m">' + esc(r[1]) + '</td><td>' + esc(r[2]) + '</td><td class="m">' + esc(r[3]) + '</td></tr>').join('') +
+    '</tbody></table><script>setTimeout(function(){window.print()},600)<\/script></body></html>';
   const w = window.open(URL.createObjectURL(new Blob([html], { type: 'text/html' })), '_blank');
   if (!w) alert('Allow pop-ups for this site to open the list.');
 }
 function listXls() {
-  const R = listRows(), q = v => '"' + String(v).replace(/"/g, '""') + '"';
-  const lines = [[listTitle() + ' – ' + issued()], [], ['#', 'Service number', 'Name', 'Mobile', 'Status', 'Located / remarks']]
-    .concat(R.map(r => [r[0], '="' + r[1] + '"', r[2], r[3] ? '="' + r[3] + '"' : '', r[4], '']));
-  const csv = '\ufeff' + lines.map(l => l.map((v, i) => (typeof v === 'string' && v.startsWith('="')) ? v : q(v)).join(',')).join('\r\n');
+  const q = v => '"' + String(v).replace(/"/g, '""') + '"';
+  const lines = [['#', 'Service number', 'Name', 'Phone']].concat(listRows().map(r => [q(r[0]), '="' + r[1] + '"', q(r[2]), r[3] ? '="' + r[3] + '"' : '""']));
+  const csv = '\ufeff' + lines.map((l, i) => i ? l.join(',') : l.map(q).join(',')).join('\r\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
   a.download = String(listTitle()).replace(/[^A-Za-z0-9_-]+/g, '_') + '_houses.csv'; document.body.appendChild(a); a.click(); a.remove();
 }
