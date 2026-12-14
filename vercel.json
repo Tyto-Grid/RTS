@@ -2,6 +2,28 @@
   "cleanUrls": true,
   "redirects": [
     {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "solarvista.tech"
+        }
+      ],
+      "destination": "/solarvista",
+      "permanent": false
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.solarvista.tech"
+        }
+      ],
+      "destination": "/solarvista",
+      "permanent": false
+    },
+    {
       "source": "/survey.html",
       "destination": "/",
       "permanent": true
@@ -131,28 +153,6 @@
           "value": "no-cache"
         }
       ]
-    }
-  ],
-  "rewrites": [
-    {
-      "source": "/",
-      "has": [
-        {
-          "type": "host",
-          "value": "solarvista.tech"
-        }
-      ],
-      "destination": "/solarvista"
-    },
-    {
-      "source": "/",
-      "has": [
-        {
-          "type": "host",
-          "value": "www.solarvista.tech"
-        }
-      ],
-      "destination": "/solarvista"
     }
   ]
 }
