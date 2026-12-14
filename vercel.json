@@ -7,28 +7,6 @@
       "permanent": true
     },
     {
-      "source": "/",
-      "has": [
-        {
-          "type": "host",
-          "value": "solarvista.tech"
-        }
-      ],
-      "destination": "/yemmiganur-office",
-      "permanent": false
-    },
-    {
-      "source": "/",
-      "has": [
-        {
-          "type": "host",
-          "value": "www.solarvista.tech"
-        }
-      ],
-      "destination": "/yemmiganur-office",
-      "permanent": false
-    },
-    {
       "source": "/yemmiganur-office",
       "has": [
         {
@@ -153,6 +131,28 @@
           "value": "no-cache"
         }
       ]
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "solarvista.tech"
+        }
+      ],
+      "destination": "/solarvista"
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.solarvista.tech"
+        }
+      ],
+      "destination": "/solarvista"
     }
   ]
 }

@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solar Vista – rooftop solar, from first survey to last subsidy</title>
+<meta name="description" content="Solar Vista is the back office for rooftop-solar EPC contractors on PM Surya Ghar: survey, materials, installation, QC, DCR, portal and SC payment advice on one record. A TytoGrid product.">
+<meta name="theme-color" content="#262C30">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* Sunrise to sunset: the page is one solar day. Pre-dawn slate at the top, sunrise amber, clear noon,
+   then evening rose and dusk violet at the foot. The app's own colours: slate #262C30, meter yellow #FFC21A. */
+:root { --slate: #262C30; --ink: #1E2428; --soft: #5A646B; --sun: #FFC21A; --amber: #F59E2B; --rose: #E0685A; --dusk: #3A2E4D; --noon: #F3F6F8; --line: #DCE3E8; }
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--ink); background: var(--noon); font: 17px/1.55 Barlow, system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--sun); outline-offset: 3px; border-radius: 4px; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 28px; }
+.cond { font-family: "Barlow Condensed", Barlow, sans-serif; letter-spacing: .005em; }
+
+/* dawn */
+.dawn { color: #fff; background: linear-gradient(180deg, #1F262B 0%, #2A3138 38%, #6B4A3A 72%, #D9822B 100%); position: relative; overflow: hidden; }
+.nav { display: flex; align-items: center; gap: 18px; padding: 20px 0; }
+.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+.brand b { font: 700 25px/1 "Barlow Condensed", sans-serif; }
+.brand small { display: block; font-size: 12.5px; color: #C9D0D5; margin-top: 3px; }
+.nav .sp { margin-left: auto; display: flex; gap: 18px; align-items: center; font-size: 15px; }
+.nav .sp a:not(.btn) { text-decoration: none; color: #D5DBDF; } .nav .sp a:not(.btn):hover { color: #fff; }
+.btn { display: inline-block; text-decoration: none; font-weight: 600; font-size: 16px; padding: 12px 20px; border-radius: 8px; border: 2px solid transparent; white-space: nowrap; }
+.btn.sun { background: var(--sun); color: var(--slate); } .btn.sun:hover { background: #FFD24D; }
+.btn.ghost { border-color: rgba(255,255,255,.55); color: #fff; } .btn.ghost:hover { background: rgba(255,255,255,.08); }
+.btn.dark { background: var(--slate); color: #fff; } .btn.dark:hover { background: #13171A; }
+.nav .btn { padding: 8px 16px; font-size: 15px; }
+
+.signin { display: none; margin: 6px 0 0; background: rgba(255,255,255,.96); color: var(--ink); border-radius: 10px; padding: 16px 18px; border-left: 6px solid var(--sun); }
+.signin.on { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.signin p { margin: 0; flex: 1 1 280px; } .signin .te { display: block; color: var(--soft); font-size: 15px; }
+
+.hero { display: grid; grid-template-columns: 1fr 1.05fr; gap: 40px; align-items: end; padding: 54px 0 0; }
+h1 { font: 700 clamp(42px, 6.2vw, 74px)/.98 "Barlow Condensed", sans-serif; margin: 0 0 18px; max-width: 13ch; }
+.lead { font-size: 19px; color: #E4E8EA; max-width: 46ch; margin: 0 0 26px; }
+.cta { display: flex; gap: 12px; flex-wrap: wrap; padding-bottom: 54px; }
+.day { align-self: stretch; display: flex; align-items: flex-end; }
+.day svg { width: 100%; height: auto; display: block; margin-bottom: 14px; }
+
+/* the working day: modules placed on the hours of the sun */
+section { padding: 72px 0; }
+h2 { font: 700 clamp(32px, 4vw, 46px)/1.02 "Barlow Condensed", sans-serif; margin: 0 0 12px; }
+.intro { color: var(--soft); max-width: 60ch; margin: 0 0 34px; }
+.hours { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; background: var(--line); border: 2px solid var(--line); border-radius: 10px; overflow: hidden; }
+.hours li { background: #fff; padding: 20px 18px 22px; }
+.hours .t { font: 700 15px/1 "Barlow Condensed", sans-serif; color: var(--amber); }
+.hours b { display: block; font: 700 24px/1.1 "Barlow Condensed", sans-serif; margin: 8px 0 6px; }
+.hours p { margin: 0; font-size: 15.5px; color: var(--soft); }
+
+.why { display: grid; grid-template-columns: repeat(3, 1fr); gap: 34px; margin-top: 10px; }
+.why h3 { font: 700 23px/1.15 "Barlow Condensed", sans-serif; margin: 0 0 8px; }
+.why p { margin: 0; color: var(--soft); font-size: 16px; }
+
+/* evening */
+.dusk { color: #fff; background: linear-gradient(180deg, #F3F6F8 0%, #F2C9A1 14%, #E0685A 46%, #8A4560 74%, var(--dusk) 100%); padding: 96px 0 0; }
+.dusk .card { background: rgba(31,24,44,.55); border-radius: 12px; padding: 30px 30px 32px; max-width: 760px; }
+.dusk h2 { color: #fff; } .dusk p { color: #F1E6EA; margin: 0 0 22px; max-width: 56ch; }
+footer { display: flex; justify-content: space-between; gap: 14px; flex-wrap: wrap; padding: 56px 0 26px; font-size: 14.5px; color: #CFC3D6; }
+footer a { color: #fff; font-weight: 600; text-decoration: none; }
+
+@media (max-width: 900px) {
+  .hero { grid-template-columns: 1fr; padding-top: 26px; gap: 8px; } .cta { padding-bottom: 8px; }
+  .hours { grid-template-columns: repeat(2, 1fr); } .why { grid-template-columns: 1fr; gap: 22px; }
+  .nav .sp a:not(.btn) { display: none; }
+}
+@media (max-width: 520px) { .wrap { padding: 0 16px; } .hours { grid-template-columns: 1fr; } section { padding: 52px 0; } }
+@media (prefers-reduced-motion: no-preference) { #sunDot { transition: transform 2.6s cubic-bezier(.3,.1,.2,1); } }
+</style>
+</head>
+<body>
+<header class="dawn">
+  <div class="wrap">
+    <nav class="nav" aria-label="Main">
+      <a class="brand" href="/" aria-label="Solar Vista home">
+        <svg width="38" height="38" viewBox="0 0 38 38" aria-hidden="true"><path d="M3 27h32" stroke="#FFC21A" stroke-width="2.6" stroke-linecap="round"/><path d="M9 27a10 10 0 0 1 20 0" fill="#FFC21A"/><path d="M19 6v4M7.5 12.5l2.8 2.8M30.5 12.5l-2.8 2.8M3.5 21h3M31.5 21h3" stroke="#FFC21A" stroke-width="2.2" stroke-linecap="round"/><path d="M8 32h22" stroke="#fff" stroke-opacity=".5" stroke-width="2" stroke-linecap="round"/></svg>
+        <span><b>Solar Vista</b><small>by TytoGrid</small></span></a>
+      <div class="sp"><a href="#day">What it does</a><a href="#why">Why it holds</a><a href="https://tytogrid.com">TytoGrid</a>
+        <a class="btn ghost" id="navSign" href="https://app.solarvista.tech/">Sign in</a></div>
+    </nav>
+
+    <!-- shown when someone arrives from their WhatsApp invitation (?m=mobile) -->
+    <div class="signin" id="signin" role="region" aria-label="Sign in">
+      <p><b id="hello">Welcome to Solar Vista.</b> Sign in with your mobile number and the PIN your PM sent you.
+        <span class="te">మీ మొబైల్ నంబర్ మరియు PM పంపిన PIN తో సైన్ ఇన్ చేయండి.</span></p>
+      <a class="btn dark" id="goSign" href="https://app.solarvista.tech/field/">Open the field app</a>
+    </div>
+
+    <div class="hero">
+      <div>
+        <h1>Every rooftop, sunrise to subsidy.</h1>
+        <p class="lead">The back office for rooftop-solar EPC contractors on PM Surya Ghar. Survey, materials, installation, QC, DCR, the subcontractor's payment advice and O&amp;M on one record per service number. Field teams work on a basic Android phone, even with no signal; the office sees what is done, what is stuck and what is ready to bill.</p>
+        <div class="cta"><a class="btn sun" href="mailto:vrp@tytogrid.com?subject=Solar%20Vista%20demo">Ask for a demo</a><a class="btn ghost" href="#day">See the modules</a></div>
+      </div>
+      <div class="day" aria-hidden="true">
+        <svg viewBox="0 0 560 300">
+          <defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#F59E2B"/><stop offset=".5" stop-color="#FFC21A"/><stop offset="1" stop-color="#E0685A"/></linearGradient></defs>
+          <path d="M20 280 C 150 280, 190 40, 280 40 S 410 280, 540 280" fill="none" stroke="url(#g)" stroke-width="4" stroke-linecap="round"/>
+          <path d="M20 280 C 150 280, 190 40, 280 40 S 410 280, 540 280 Z" fill="#FFC21A" fill-opacity=".09"/>
+          <g fill="#F3E3C8" font-family="Barlow Condensed, sans-serif" font-size="15" font-weight="600" text-anchor="middle">
+            <text x="20" y="298">6:00</text><text x="150" y="298">9:00</text><text x="280" y="298">12:00</text><text x="410" y="298">15:00</text><text x="540" y="298">18:00</text></g>
+          <g id="sunDot" style="transform: translate(20px, 280px)"><circle r="15" fill="#FFC21A"/><circle r="24" fill="#FFC21A" fill-opacity=".22"/></g>
+        </svg>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section id="day">
+    <div class="wrap">
+      <h2>The project, sunrise to sunset.</h2>
+      <p class="intro">A rooftop project runs in the order the sun does. Each step is a module; each module has its own dashboard, and the owner's master dashboard shows every one of them as a plain line: what is done, what is late, what needs a decision today.</p>
+      <ol class="hours">
+        <li><span class="t">6:00</span><b>Survey</b><p>Phone survey that works offline: GPS fence by distribution, bill number checked against the house, service number written on the meter, facade, roof and meter photos, signed consent, verdict on the spot.</p></li>
+        <li><span class="t">7:30</span><b>Materials</b><p>Invoice and e-way bill read automatically, suppliers registered from the invoice, DCR serials checked, reorder alerts by lead time.</p></li>
+        <li><span class="t">9:00</span><b>Indent and issue</b><p>The SC asks for sets; approvals in minutes, a pickup slot at the store, short supply recorded, cable used against the survey.</p></li>
+        <li><span class="t">10:30</span><b>Installation</b><p>The SC records M1 + M2 with photos and serials; a part-done house stays work in progress, never done.</p></li>
+        <li><span class="t">12:00</span><b>QC</b><p>The nearest supervisor inspects; defects counted by kind, by SC and by distribution, so you see which SC is doing well.</p></li>
+        <li><span class="t">13:30</span><b>DCR and portal</b><p>DCR from the installed serials, with a check for panels already used by another contractor; PMSG stages followed house by house.</p></li>
+        <li><span class="t">15:00</span><b>SC payment advice</b><p>Every 15 days from installation and QC, reviewed by the PM, then to head office; dues known in advance.</p></li>
+        <li><span class="t">16:30</span><b>Handover and subsidy</b><p>Handover reports in the client's own format, one per service number, until the subsidy is credited.</p></li>
+        <li><span class="t">18:00</span><b>O&amp;M</b><p>Complaints, visits, warranty and insurance claims for the years the panels keep working.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="why" style="padding-top:0">
+    <div class="wrap">
+      <h2>Built on site, not in a meeting room.</h2>
+      <div class="why">
+        <div><h3>Mistakes are stopped at the phone</h3><p>Wrong service number, a photo used twice, a survey taken from the office chair: the phone or the server refuses it with the reason, in English and Telugu.</p></div>
+        <div><h3>Nobody can post for someone else</h3><p>Each person signs in with their own mobile and PIN, sees only their own area, and every change is recorded with name and time. Management sees everything and changes nothing.</p></div>
+        <div><h3>Your data stays yours</h3><p>Each company's data is walled off inside the database itself, on a server in Mumbai, backed up every night. Beneficiary data is personal data, handled as the law asks.</p></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="dusk">
+  <div class="wrap">
+    <div class="card">
+      <h2>Running a PM Surya Ghar rooftop contract?</h2>
+      <p>Tell us your division and the number of houses. We will show you Solar Vista on a test project with made-up houses.</p>
+      <a class="btn sun" href="mailto:vrp@tytogrid.com?subject=Solar%20Vista%20demo">Write to vrp@tytogrid.com</a>
+    </div>
+    <footer><span>Solar Vista is a product of <a href="https://tytogrid.com">TytoGrid</a>. Started by a project manager with thirty years on EPC sites.</span>
+      <a href="https://app.solarvista.tech/">Sign in</a></footer>
+  </div>
+</div>
+
+<script>
+// WhatsApp invitations come here with ?m=<mobile>&to=field|office: show a sign-in card first, then the product.
+(function () {
+  const q = new URLSearchParams(location.search), m = (q.get('m') || '').replace(/\D/g, '').slice(-10), to = q.get('to') === 'office' ? 'office' : 'field';
+  const field = 'https://app.solarvista.tech/field/' + (m ? '?m=' + m : ''), office = 'https://app.solarvista.tech/#/' + (m ? '?m=' + m : '');
+  if (m || q.has('to')) {
+    const s = document.getElementById('signin'), go = document.getElementById('goSign');
+    go.href = to === 'office' ? office : field; go.textContent = to === 'office' ? 'Open Solar Vista' : 'Open the field app';
+    s.classList.add('on');
+  }
+  document.getElementById('navSign').href = to === 'field' && m ? field : 'https://app.solarvista.tech/';
+  // one moment of motion: the sun climbs to noon
+  const dot = document.getElementById('sunDot');
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) requestAnimationFrame(() => setTimeout(() => dot.style.transform = 'translate(280px, 40px)', 200));
+  else dot.style.transform = 'translate(280px, 40px)';
+})();
+</script>
+</body>
+</html>
